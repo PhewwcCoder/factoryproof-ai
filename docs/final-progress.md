@@ -50,6 +50,10 @@ Local verification passed with Node 24.19.0, Chrome 159 and Python 3.12.3. Run `
 
 Final landing JS measured 493579 / 153038 bytes raw / gzip. Vault and comparison JS each measured 534445 / 166266 bytes. CSS measured 27528 / 9342 bytes. The additional register and request logic increased workspace JS by 3042 gzip bytes. Shared CSS decreased by 2419 gzip bytes.
 
+### CI installation
+
+The original main workflow failed at npm ci. An isolated copy with npm 11.19.1 reproduced missing optional @emnapi/core and @emnapi/runtime entries. A separate lockfile change adds those two entries without altering dependency versions or package.json. The clean install passed with that npm version. npm reported install-script policy warnings for esbuild and workerd.
+
 ### Pending and limitations
 
-The existing main CI run failed during npm ci. Isolated npm 11.19.1 reproduced missing optional @emnapi/core and @emnapi/runtime entries. Track the lockfile correction independently. No production deployment or database migration was performed. No OCR, general narrative parsing, signature authentication, event linking across documents, task state or optimization is included. Use original records and reviewer judgment when the parser cannot resolve a condition. The next job is the separate BUILD-2 event reconciliation milestone.
+No production deployment or database migration was performed. No OCR, general narrative parsing, signature authentication, event linking across documents, task state or optimization is included. Use original records and reviewer judgment when the parser cannot resolve a condition. The next job is the separate BUILD-2 event reconciliation milestone.
