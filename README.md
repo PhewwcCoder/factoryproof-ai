@@ -28,6 +28,10 @@ Open http://127.0.0.1:3000 and choose **Try with Sample Documents**. Local Worke
 
 Fixed assessment date: **2026-12-26**. The April 26 fire drill fails Buyer A's six-month condition and supports Buyer B's twelve-month condition.
 
+Choose **Cross-buyer comparison → Run comparison**. Each run keeps its effective date, buyers, rule versions, per-condition passages and record revisions. The reuse count only includes documents supporting distinct buyers. Edit the fire drill rule and its wording to nine months, confirm the condition preview and save. The previous comparison stays labeled until you rerun. Both buyers then support the April record. Approval confirms the finding, including any gap.
+
+See [BUILD-1 verification](docs/final-progress.md) for the local checks and fixture results.
+
 ## Free-only architecture
 
 Workers + vinext + Hono + D1 + Queues. Private originals use bounded D1 BLOBs. R2 is omitted because its activation allows overage billing. No paid Workers upgrade or hosted LLM call is enabled. See [deployment](docs/deployment.md) and [security](docs/security.md).

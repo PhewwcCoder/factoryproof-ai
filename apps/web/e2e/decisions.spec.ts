@@ -1,0 +1,166 @@
+import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { Workspace } from '../lib/types';
+
+const state = async (page: Page): Promise<Workspace> => (await page.request.get('/api/workspace')).json();
+const runButton = (p: Page) => p.getByRole('button', { name: /^Run (AI )?comparison$/i });
+const row = (page: Page, title: string) => page.locator('.comparison-row').filter({ hasText: title });
+async function compare(page: Page) {
+  const old = (await state(page)).run?.id;
+  await runButton(page).click();
+  await expect(page.getByText('10 requirements checked')).toBeVisible();
+  await expect.poll(async () => (await state(page)).run?.id).not.toBe(old);
+  const run = (await state(page)).run!;
+  await expect(page.getByText(run.id, { exact: false }).first()).toBeVisible();
+  return run;
+}
+async function start(page: Page) {
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: /Try with Sample Documents/i })
+    .first()
+    .click();
+  await page.waitForURL('**/workspace/evidence');
+  await expect
+    .poll(async () => (await state(page)).documents.filter((d) => d.processing_status === 'ready').length, {
+      timeout: 45000,
+    })
+    .toBe(4);
+  await page.goto('/workspace/compare');
+}
+async function edit(page: Page, training = false) {
+  await page.goto('/workspace/buyers');
+  const rules = page
+    .locator('.requirement-row')
+    .filter({ hasText: training ? 'Safety training' : 'Fire drill record' });
+  await rules
+    .nth(training ? 1 : 0)
+    .getByRole('button')
+    .click();
+  await page.getByLabel(training ? 'Numeric threshold' : 'Date window (months)').fill(training ? '28' : '9');
+  const txt = page.getByLabel('Requirement text');
+  await txt.fill(
+    (await txt.inputValue()).replace(
+      training ? '25 attendees' : '6 calendar',
+      training ? '28 attendees' : '9 calendar',
+    ),
+  );
+  const confirm = page.getByRole('checkbox', { name: /reviewed/i });
+  if (await confirm.count()) await confirm.check();
+  await page.getByRole('button', { name: 'Save requirement' }).click();
+  await expect(page.getByText(/Requirement saved/)).toBeVisible();
+  await page.goto('/workspace/compare');
+}
+async function reports(page: Page, id: string) {
+  await page.goto('/workspace/reports');
+  for (const [i, b] of ['A', 'B'].entries()) {
+    const download = page.waitForEvent('download');
+    await page
+      .getByRole('button', { name: /Download draft/ })
+      .nth(i)
+      .click();
+    const body = readFileSync(await (await download).path(), 'utf8');
+    expect(body).toContain(id);
+    expect(body).toContain(b + '-TRAIN-01');
+    expect(body).not.toContain((i ? 'A' : 'B') + '-FIRE-01');
+    expect(body).toContain(i ? '12 calendar months' : '9 calendar months');
+    expect(body).toContain(i ? '2025-12-26' : '2026-03-26');
+  }
+}
+test('R01 to R02 preserves the earlier finding and updates the full decision trail', async ({ page }) => {
+  await start(page);
+  await runButton(page).click();
+  await expect(page.getByText('10 requirements checked')).toBeVisible();
+  const old = (await state(page)).run!;
+  await edit(page);
+  await expect(page.getByText(/Inputs changed/)).toBeVisible();
+  await expect(row(page, 'Fire drill record')).toContainText('2026-06-26');
+  await expect(page.getByText(old.id, { exact: false })).toBeVisible();
+  await runButton(page).click();
+  await expect(row(page, 'Fire drill record').getByText('Supported', { exact: true })).toHaveCount(2);
+  await expect(page.locator('main')).not.toContainText('Supported by one.');
+  await expect(page.locator('.summary-strip')).toContainText('5 supported');
+  await expect(page.locator('.summary-strip')).toContainText('2 reusable records');
+  const fire = row(page, 'Fire drill record'),
+    run = (await state(page)).run!;
+  expect(run.id).not.toBe(old.id);
+  await expect(fire).toContainText('2026-03-26');
+  await expect(fire).toContainText('2025-12-26');
+  await expect(fire.locator('.finding-button').first()).toContainText('v2');
+  await expect(fire.locator('.finding-button').last()).toContainText('v1');
+  await fire.locator('.finding-button').first().click();
+  await expect(page.locator('dialog mark')).toHaveText('Exercise date\n2026-04-26');
+  await page.keyboard.press('Escape');
+  await reports(page, run.id);
+});
+
+test('R05 changes training, reuse and both scoped reports', async ({ page }) => {
+  await start(page);
+  await edit(page, true);
+  const run = await compare(page);
+  const training = row(page, 'Safety training');
+  await expect(training).toContainText('27');
+  await expect(training).toContainText('28');
+  await expect(training.getByText('Insufficient', { exact: true })).toHaveCount(1);
+  await expect(page.locator('.summary-strip')).toContainText('3 supported');
+  await expect(page.locator('.summary-strip')).toContainText('0 reusable records');
+  await page.getByRole('button', { name: /Reusable evidence/ }).click();
+  await expect(page.locator('.comparison-row')).toHaveCount(0);
+  await expect(page.getByText('No matching evidence groups')).toBeVisible();
+  for (const buyer of ['buyer-a', 'buyer-b']) {
+    const res = await page.request.get('/api/runs/' + run.id + '/report?buyer=' + buyer);
+    const body = await res.text();
+    expect(body).toContain(buyer === 'buyer-a' ? 'required at least 20' : 'required at least 28');
+    expect(body).not.toContain(buyer === 'buyer-a' ? 'B-TRAIN-01' : 'A-TRAIN-01');
+  }
+});
+test('R06 and R07, selection, history, reprocessing and reviewed report', async ({ page, baseURL }) => {
+  await start(page);
+  const [a, b] = await page.getByRole('checkbox').all();
+  await b.uncheck();
+  await runButton(page).click();
+  await expect(page.getByText('5 requirements checked')).toBeVisible();
+  const first = (await state(page)).run!;
+  const path = '/api/runs/' + first.id;
+  expect((await page.request.get(path + '/report?buyer=buyer-b')).status()).toBe(404);
+  expect((await page.request.get(path + '/report?final=true&buyer=buyer-a')).status()).toBe(409);
+  const post = async (url: string, data = {}) =>
+    page.request.post(url, { headers: { Origin: baseURL! }, data });
+  for (const f of first.findings)
+    expect(
+      (
+        await post(path + '/findings/' + f.id + '/review', {
+          decision: 'approved',
+          note: 'Confirmed the saved result.',
+        })
+      ).ok(),
+    ).toBe(true);
+  await page.reload();
+  await expect(b).not.toBeChecked();
+  await b.check();
+  await expect(page.getByText(/Inputs changed/)).toBeVisible();
+  await b.uncheck();
+  await expect(page.getByText(/Inputs changed/)).toHaveCount(0);
+  await a.uncheck();
+  await expect(runButton(page)).toBeDisabled();
+  await b.check();
+  await runButton(page).click();
+  await expect(page.getByText(/Comparison complete/)).toBeVisible();
+  const second = (await state(page)).run!;
+  expect(second.findings).toHaveLength(5);
+  expect(second.findings.every((f) => !f.review && f.requirement.buyer_id === 'buyer-b')).toBe(true);
+  const report = await page.request.get(path + '/report?final=true&buyer=buyer-a');
+  expect(report.ok()).toBe(true);
+  expect(await report.text()).toContain('INSUFFICIENT');
+  expect(await report.text()).toContain('Confirmed the saved result.');
+  expect(await report.text()).not.toContain('B-WAGE');
+  const id = second.findings.find((f) => f.document_id)!.document_id;
+  expect((await post('/api/documents/' + id + '/process')).ok()).toBe(true);
+  await expect
+    .poll(async () => (await state(page)).documents.find((d) => d.id === id)?.processing_status, {
+      timeout: 45000,
+    })
+    .toBe('ready');
+  await page.reload();
+  await expect(page.getByText(/Inputs changed/)).toBeVisible();
+});

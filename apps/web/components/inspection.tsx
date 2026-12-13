@@ -4,10 +4,277 @@ import { ExternalLink, FileText, X } from 'lucide-react';
 import { useWorkspace } from './workspace-context';
 import { StatusBadge } from './ui';
 import type { Evidence, Finding } from '@/lib/types';
+import { decisive } from '@/lib/run';
 import { api } from '@/lib/api';
-export function Inspection({document, finding, onClose}: {document?: Evidence; finding?: Finding; onClose:()=>void}) {
-  const ref=useRef<HTMLDialogElement>(null); const {data,refresh}=useWorkspace(); const [note,setNote]=useState(''),[decision,setDecision]=useState('approved'),[error,setError]=useState(''),[busy,setBusy]=useState(false),[preview,setPreview]=useState(false),[sourcePage,setSourcePage]=useState(1);
-  useEffect(()=>{ref.current?.showModal();},[]);
-  const canReview=data.demo||['administrator','reviewer'].includes(data.role);
-  return <dialog ref={ref} className="inspection" onClose={onClose}><div className="inspection-heading"><div><span className="eyebrow">Evidence inspection</span><h2>{document?.name || finding?.requirement.title || 'Missing evidence'}</h2></div><button className="icon-button" onClick={()=>ref.current?.close()} aria-label="Close evidence inspection"><X size={22}/></button></div><div className="inspection-grid"><section className="source-panel"><div className="source-toolbar"><span><FileText size={16}/>Original source</span>{document&&<a href={`/api/documents/${document.id}/file`} target="_blank" rel="noreferrer">Open file<ExternalLink size={14}/></a>}</div>{document?<><div className="tabs"><button className={!preview?'selected':''} onClick={()=>setPreview(false)}>Source passages</button><button className={preview?'selected':''} onClick={()=>setPreview(true)}>Original preview</button></div>{preview?<iframe title={`Original document: ${document.name}`} src={`/api/documents/${document.id}/file#page=${sourcePage}`} className="pdf-frame"/>:<div className="source-paper"><span className="paper-label">{document.synthetic?'Synthetic demonstration document':'Uploaded evidence'}</span><h3>{document.name.replace('.pdf','')}</h3>{document.pages.map(page=><div key={page.page}><span className="meta">Page {page.page}</span>{page.text.split('\n').filter(Boolean).map((line,i)=><p key={i} className={Object.values(document.citations).some(c=>c.quote.split('\n').includes(line.trim()))?'source-highlight':'source-line'}>{line}</p>)}</div>)}{document.pages.length===0&&<p>No extractable text. Inspect the original and resolve extraction.</p>}</div>}</>:<div className="empty"><FileText size={30}/><h3>No supporting document</h3><p>Upload a relevant record, then run verification again.</p></div>}</section><section className="facts-panel">{finding?<><div className="finding-heading"><StatusBadge status={finding.status}/><span className="meta">Rule v{finding.requirement.version}</span></div><h3>{finding.requirement.title}</h3><p>{finding.requirement.text}</p><div className="check-list">{finding.checks.map((c,i)=><div className="check-item" key={i}><StatusBadge status={c.status}/><p>{c.reason}</p>{c.citation&&<blockquote><button className="citation-button" onClick={()=>{setSourcePage(c.citation!.page);setPreview(true);}}><span>Open page {c.citation.page}</span>{c.citation.quote}</button></blockquote>}</div>)}</div>{finding.retrieval.length>0&&<details><summary>Candidate selection</summary><p className="meta">Candidates are selected by extracted evidence type. Every candidate is checked against the full rule; type match alone does not determine support.</p>{finding.retrieval.map(c=><p className="meta" key={c.document_id}>Type match {c.score.toFixed(3)}</p>)}</details>}{finding.review&&<div className="review-record"><strong>{finding.review.decision.replaceAll('_',' ')}</strong><p>{finding.review.note}</p><span className="meta">Recorded by {finding.review.reviewer}</span></div>}{canReview&&<form className="review-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await api(`/runs/${data.run?.id}/findings/${finding.id}/review`,{method:'POST',body:JSON.stringify({decision,note})});await refresh();onClose();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}}><h3>Record your review</h3><label>Decision<select value={decision} onChange={e=>setDecision(e.target.value)}><option value="approved">Approve finding</option><option value="rejected">Reject finding</option><option value="correction_requested">Request correction</option></select></label><label>Review note<textarea minLength={5} maxLength={2000} required value={note} onChange={e=>setNote(e.target.value)} placeholder="Explain the source check or correction needed."/></label><p className="meta">Approval confirms this finding, including any gap. It does not change the rule result.</p>{error&&<p className="error" role="alert">{error}</p>}<button className="button primary" disabled={busy}>{busy?'Saving review…':'Save review'}</button></form>}</>:<><h3>Extracted facts</h3><p className="meta">{document?.extraction_method}</p><dl className="fact-list">{Object.entries(document?.facts||{}).map(([key,value])=><div key={key}><dt>{key.replaceAll('_',' ')}</dt><dd>{Array.isArray(value)?value.join(', '):value}<small>Page {document?.citations[key]?.page || 'unverified'}</small></dd></div>)}</dl>{document?.message&&<p className="notice">{document.message}</p>}<p>Run cross-buyer verification to see these facts against each checklist.</p></>}</section></div></dialog>;
+export function Inspection({
+  document,
+  finding,
+  runId,
+  onClose,
+}: {
+  runId?: string;
+  document?: Evidence;
+  finding?: Finding;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { data, mutate } = useWorkspace();
+  const [note, setNote] = useState(''),
+    [decision, setDecision] = useState('approved'),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [preview, setPreview] = useState(false),
+    [citation, setCitation] = useState(finding ? decisive(finding)?.citation : null),
+    [selectedPage, setPage] = useState<number>();
+  const sourcePage = selectedPage ?? citation?.page ?? document?.pages[0]?.page;
+  const page = document?.pages.find((p) => p.page === sourcePage);
+  const at = citation && page && page.page === citation.page ? page.text.indexOf(citation.quote) : -1;
+  useEffect(() => {
+    ref.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
+  }, [citation, preview, sourcePage]);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const canReview = data.demo || ['administrator', 'reviewer'].includes(data.role);
+  return (
+    <dialog ref={ref} aria-labelledby="inspection-name" className="inspection" onClose={onClose}>
+      <div className="inspection-heading">
+        <div>
+          <span className="eyebrow">Evidence inspection</span>
+          <h2 id="inspection-name">{document?.name || finding?.requirement.title || 'Missing evidence'}</h2>
+        </div>
+        <button
+          className="icon-button"
+          onClick={() => ref.current?.close()}
+          aria-label="Close evidence inspection"
+        >
+          <X size={22} />
+        </button>
+      </div>
+      <div className="inspection-grid">
+        <section className="source-panel">
+          <div className="source-toolbar">
+            <span>
+              <FileText size={16} />
+              Original source
+            </span>
+            {document && (
+              <a href={`/api/documents/${document.id}/file`} target="_blank" rel="noreferrer">
+                Open file
+                <ExternalLink size={14} />
+              </a>
+            )}
+          </div>
+          {document ? (
+            <>
+              <div className="tabs">
+                <button className={!preview ? 'selected' : ''} onClick={() => setPreview(false)}>
+                  Source passages
+                </button>
+                <button className={preview ? 'selected' : ''} onClick={() => setPreview(true)}>
+                  Original preview
+                </button>
+              </div>
+              {preview ? (
+                <iframe
+                  title={`Original document: ${document.name}`}
+                  src={`/api/documents/${document.id}/file${sourcePage ? '#page=' + sourcePage : ''}`}
+                  className="pdf-frame"
+                />
+              ) : (
+                <div className="source-paper">
+                  <span className="paper-label">
+                    {document.synthetic ? 'Synthetic demonstration document' : 'Uploaded evidence'}
+                  </span>
+                  <h3>{document.name.replace('.pdf', '')}</h3>
+                  {document.pages.length > 1 && (
+                    <label>
+                      Source page
+                      <select value={sourcePage} onChange={(e) => setPage(Number(e.target.value))}>
+                        {document.pages.map((p) => (
+                          <option key={p.page} value={p.page}>
+                            Page {p.page}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {page && (
+                    <>
+                      <span className="meta">Page {page.page}</span>
+                      <div style={{ whiteSpace: 'pre-wrap' }}>
+                        {citation && at >= 0 ? (
+                          <>
+                            {page.text.slice(0, at)}
+                            <mark>{citation.quote}</mark>
+                            {page.text.slice(at + citation.quote.length)}
+                          </>
+                        ) : (
+                          page.text
+                        )}
+                      </div>
+                    </>
+                  )}
+                  {citation && sourcePage === citation.page && at < 0 && (
+                    <p role="alert">
+                      Saved passage unavailable in this extraction. Check the original or rerun.
+                    </p>
+                  )}
+                  {document.pages.length === 0 && (
+                    <p>No extractable text. Inspect the original and resolve extraction.</p>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="empty">
+              <FileText size={30} />
+              <h3>{finding?.document_id ? 'Source unavailable' : 'No supporting document'}</h3>
+              <p>{finding?.requirement.text} Check the record and run again.</p>
+            </div>
+          )}
+        </section>
+        <section className="facts-panel">
+          {finding ? (
+            <>
+              <div className="finding-heading">
+                <StatusBadge status={finding.status} />
+                <span className="meta">Rule v{finding.requirement.version}</span>
+              </div>
+              <h3>{finding.requirement.title}</h3>
+              <p>{finding.requirement.text}</p>
+              <div className="check-list">
+                {finding.checks.map((c, i) => (
+                  <div className="check-item" key={i}>
+                    <StatusBadge status={c.status} />
+                    <p>{c.reason}</p>
+                    {c.citation && (
+                      <blockquote>
+                        <button
+                          className="citation-button"
+                          onClick={() => {
+                            setPage(undefined);
+                            setCitation(c.citation);
+                            setPreview(false);
+                          }}
+                        >
+                          <span>Open page {c.citation.page}</span>
+                          {c.citation.quote}
+                        </button>
+                      </blockquote>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {finding.retrieval.length > 0 && (
+                <details>
+                  <summary>Candidate selection</summary>
+                  <p className="meta">
+                    Candidates are selected by extracted evidence type. Every candidate is checked against the
+                    full rule; type match alone does not determine support.
+                  </p>
+                  {finding.retrieval.map((c) => (
+                    <p className="meta" key={c.document_id}>
+                      Type match {c.score.toFixed(3)}
+                    </p>
+                  ))}
+                </details>
+              )}
+              {finding.review && (
+                <div className="review-record">
+                  <strong>{finding.review.decision.replaceAll('_', ' ')}</strong>
+                  <p>{finding.review.note}</p>
+                  <span className="meta">Recorded by {finding.review.reviewer}</span>
+                </div>
+              )}
+              {canReview && (
+                <form
+                  className="review-form"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setBusy(true);
+                    setError('');
+                    try {
+                      await mutate('review', () =>
+                        api(`/runs/${runId}/findings/${finding.id}/review`, {
+                          method: 'POST',
+                          body: JSON.stringify({ decision, note }),
+                        }),
+                      );
+                      ref.current?.close();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  <h3>Record your review</h3>
+                  <label>
+                    Decision
+                    <select value={decision} onChange={(e) => setDecision(e.target.value)}>
+                      <option value="approved">Approve finding</option>
+                      <option value="rejected">Reject finding</option>
+                      <option value="correction_requested">Request correction</option>
+                    </select>
+                  </label>
+                  <label>
+                    Review note
+                    <textarea
+                      minLength={5}
+                      maxLength={2000}
+                      required
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Explain the source check or correction needed."
+                    />
+                  </label>
+                  <p className="meta">
+                    Approval confirms this finding, including any gap. It does not change the rule result.
+                  </p>
+                  {error && (
+                    <p className="error" role="alert">
+                      {error}
+                    </p>
+                  )}
+                  <button className="button primary" disabled={busy}>
+                    {busy ? 'Saving review…' : 'Save review'}
+                  </button>
+                </form>
+              )}
+            </>
+          ) : (
+            <>
+              <h3>Extracted facts</h3>
+              <p className="meta">{document?.extraction_method}</p>
+              <dl className="fact-list">
+                {Object.entries(document?.facts || {}).map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{key.replaceAll('_', ' ')}</dt>
+                    <dd>
+                      <span>{Array.isArray(value) ? value.join(', ') : value}</span>
+                      {document?.citations[key] && (
+                        <button
+                          className="citation-button"
+                          onClick={() => {
+                            setPage(undefined);
+                            setCitation(document.citations[key]);
+                            setPreview(false);
+                          }}
+                        >
+                          Page {document.citations[key].page}
+                        </button>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {document?.message && <p className="notice">{document.message}</p>}
+              <p>Run cross-buyer verification to see these facts against each checklist.</p>
+            </>
+          )}
+        </section>
+      </div>
+    </dialog>
+  );
 }
