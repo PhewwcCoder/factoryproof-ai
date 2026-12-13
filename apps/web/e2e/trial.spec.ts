@@ -9,9 +9,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'Factory evidence. Every buyer’s conditions.' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'One fire drill. Two buyer decisions.' })).toBeVisible();
   await page.screenshot({ path: 'test-results/landing-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Try with Sample Documents' }).first().click();
   await expect(page).toHaveURL(/workspace\/evidence/, { timeout: 30000 });

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { Workspace } from '../lib/types';
 
 const state = async (page: Page): Promise<Workspace> => (await page.request.get('/api/workspace')).json();
-const runButton = (p: Page) => p.getByRole('button', { name: /^Run (AI )?comparison$/i });
+const runButton = (p: Page) => p.getByRole('button', { name: /^Run comparison$/i });
 const row = (page: Page, title: string) => page.locator('.comparison-row').filter({ hasText: title });
 async function compare(page: Page) {
   const old = (await state(page)).run?.id;
@@ -46,7 +46,7 @@ async function edit(page: Page, training = false) {
     ),
   );
   const confirm = page.getByRole('checkbox', { name: /reviewed/i });
-  if (await confirm.count()) await confirm.check();
+  await confirm.check();
   await page.getByRole('button', { name: 'Save requirement' }).click();
   await expect(page.getByText(/Requirement saved/)).toBeVisible();
   await page.goto('/workspace/compare');

@@ -23,3 +23,19 @@ The API stores rule snapshots, buyer identities and applicable record revisions.
 These are synthetic fixture results using the actual PDFs. The oracle is separate from runtime code.
 
 M1 passed typecheck, lint, 27 Vitest cases, production build and 5 local Playwright journeys. The first private test encountered a proxy 500 while rejecting a large request. Bounded stream draining preserved the 413 response on rerun without increasing the upload limit. See apps/web/server, lib/run.ts, components and e2e/decisions.spec.ts.
+
+## M2 · Officer workspace
+
+Replaced the duplicated sidebar and vault prompts with compact navigation, inline search, a shared register and full-width phone dialogs. The first mobile inspection hid the highlighted date below the visible source. Rechecking after opening the dialog and resizing now reveals the exact quote. The editor scrolls fields separately from the preview.
+
+Local Chrome checks covered 320, 390, 720, 768, 1280 and 1440 widths, reduced motion, a six-buyer private fixture and page two. At 200% browser zoom Chrome reported 712 CSS pixels for both inner and document width on the landing and comparison. Keyboard path uses Enter on a finding, Escape back to the same button, then Enter and review. The mobile menu returns focus on Escape.
+
+Unique JS/CSS URLs from Chrome Resource Timing after production route loads, response bodies summed raw and gzip-compressed per resource using Node zlib. Includes browser preloads, excludes HTML, fonts, API data and on-demand previews. These are local asset bytes, not network latency. M2 figures precede the final accessible name adjustment.
+
+| Route and asset | Base raw / gzip | M2 raw / gzip |
+| --- | ---: | ---: |
+| Landing JS | 493623 / 153114 | 493579 / 153038 |
+| Vault and comparison JS each | 527053 / 163224 | 528933 / 164556 |
+| Shared CSS | 42875 / 11761 | 25865 / 9023 |
+
+Six Playwright journeys passed. No added runtime dependency. The inspection component remains lazy. Local screenshots use the before and m2 prefixes outside the repository.

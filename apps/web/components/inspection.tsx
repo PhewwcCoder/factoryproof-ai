@@ -26,15 +26,36 @@ export function Inspection({
     [preview, setPreview] = useState(false),
     [citation, setCitation] = useState(finding ? decisive(finding)?.citation : null),
     [selectedPage, setPage] = useState<number>();
+  const [unavailable, setUnavailable] = useState(false);
+  async function previewOriginal() {
+    if (!document) return;
+    try {
+      const response = await fetch('/api/documents/' + document.id + '/file', { method: 'HEAD' });
+      if (!response.ok) throw new Error();
+      setUnavailable(false);
+      setPreview(true);
+    } catch {
+      setUnavailable(true);
+    }
+  }
   const sourcePage = selectedPage ?? citation?.page ?? document?.pages[0]?.page;
   const page = document?.pages.find((p) => p.page === sourcePage);
   const at = citation && page && page.page === citation.page ? page.text.indexOf(citation.quote) : -1;
   useEffect(() => {
-    ref.current?.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
-  }, [citation, preview, sourcePage]);
-  useEffect(() => {
     ref.current?.showModal();
   }, []);
+  useEffect(() => {
+    const mark = ref.current?.querySelector('mark');
+    const paper = ref.current?.querySelector('.source-paper');
+    if (!mark || !paper) return;
+    function reveal() {
+      mark?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    const observer = new ResizeObserver(reveal);
+    observer.observe(paper);
+    reveal();
+    return () => observer.disconnect();
+  }, [citation, preview, sourcePage]);
   const canReview = data.demo || ['administrator', 'reviewer'].includes(data.role);
   return (
     <dialog ref={ref} aria-labelledby="inspection-name" className="inspection" onClose={onClose}>
@@ -71,10 +92,15 @@ export function Inspection({
                 <button className={!preview ? 'selected' : ''} onClick={() => setPreview(false)}>
                   Source passages
                 </button>
-                <button className={preview ? 'selected' : ''} onClick={() => setPreview(true)}>
+                <button className={preview ? 'selected' : ''} onClick={previewOriginal}>
                   Original preview
                 </button>
               </div>
+              {unavailable && (
+                <p className="error" role="alert">
+                  Original unavailable. Check access and retry Original preview.
+                </p>
+              )}
               {preview ? (
                 <iframe
                   title={`Original document: ${document.name}`}
@@ -139,43 +165,50 @@ export function Inspection({
             <>
               <div className="finding-heading">
                 <StatusBadge status={finding.status} />
-                <span className="meta">Rule v{finding.requirement.version}</span>
+                <span className="meta">
+                  {finding.requirement.id} · Rule v{finding.requirement.version}
+                </span>
               </div>
               <h3>{finding.requirement.title}</h3>
               <p>{finding.requirement.text}</p>
               <div className="check-list">
-                {finding.checks.map((c, i) => (
-                  <div className="check-item" key={i}>
-                    <StatusBadge status={c.status} />
-                    <p>{c.reason}</p>
-                    {c.citation && (
-                      <blockquote>
-                        <button
-                          className="citation-button"
-                          onClick={() => {
-                            setPage(undefined);
-                            setCitation(c.citation);
-                            setPreview(false);
-                          }}
-                        >
-                          <span>Open page {c.citation.page}</span>
-                          {c.citation.quote}
-                        </button>
-                      </blockquote>
-                    )}
-                  </div>
-                ))}
+                {[...finding.checks]
+                  .sort((a, b) => Number(b === decisive(finding)) - Number(a === decisive(finding)))
+                  .map((c, i) => (
+                    <div className="check-item" key={i}>
+                      <StatusBadge status={c.status} />
+                      <p>{c.reason}</p>
+                      {c.citation && (
+                        <blockquote>
+                          <button
+                            className="citation-button"
+                            onClick={() => {
+                              setPage(undefined);
+                              setCitation(c.citation);
+                              setPreview(false);
+                              ref.current
+                                ?.querySelector('.source-toolbar')
+                                ?.scrollIntoView({ block: 'nearest' });
+                            }}
+                          >
+                            <span>Open page {c.citation.page}</span>
+                            {c.citation.quote}
+                          </button>
+                        </blockquote>
+                      )}
+                    </div>
+                  ))}
               </div>
               {finding.retrieval.length > 0 && (
                 <details>
                   <summary>Candidate selection</summary>
                   <p className="meta">
                     Candidates are selected by extracted evidence type. Every candidate is checked against the
-                    full rule; type match alone does not determine support.
+                    full rule; type matching only selects candidates.
                   </p>
                   {finding.retrieval.map((c) => (
                     <p className="meta" key={c.document_id}>
-                      Type match {c.score.toFixed(3)}
+                      {data.documents.find((d) => d.id === c.document_id)?.name ?? 'Unavailable record'}
                     </p>
                   ))}
                 </details>

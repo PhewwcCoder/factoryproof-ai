@@ -1,17 +1,22 @@
 # FactoryProof design system
 
-Software / source-grounded factory evidence reconciliation. The brief's warm paper, navy and muted teal establish the palette. The main action is Open demo workspace. The central visual is actual evidence comparison UI.
+Factory officers compare the same record across buyers, inspect source text, then prepare a report. The register uses strong horizontal alignment, date windows and source references to show those relationships. Every example identifies synthetic records and fictional buyers. Report copy describes preparation and reviewer decisions without implying certification.
 
-Colors: paper #f6f7f3, white #ffffff, navy #172e38, teal #256d60, pale teal #e9f1ec, gray #596c73, border #dce2dc, amber #92651d and amber paper #fff4dc. Status colors always accompany text and icons. No gradients, decorative charts, glass or fabricated metrics.
+## Visual language
 
-Type: locally served Manrope for headings and DM Sans for body. Display 64/1.08 desktop, 38/1.15 mobile. Workspace h1 32, h2 24, h3 18; body 16/1.6, labels 14, secondary metadata 13. Numeric facts use tabular figures.
+- Use the F and check mark with a Manrope wordmark. On paper the mark uses teal. On the navy workspace header it uses mint.
+- Shared tokens live in apps/web/app/globals.css. Paper #f6f7f3, ink #172e38, teal #206657, muted text #50656c, border #d7dfda, pale teal #e6f1eb, amber #84530d on #fff2d5. Missing records use dark rust on peach. Each result has an icon and text.
+- Local Manrope headings and DM Sans body, tabular numbers, unbroken ISO dates in reasons and wrapping filenames. Body 16px, working text 15px, compact metadata 13px. Labels stay visible outside inputs. Control radius 6px, panels 8px and dialogs 10px.
+- Landing shows an illustrative drill on one time axis from 26 December 2025 through 26 December 2026. The drill falls 121 days into that year. A’s cutoff falls 182 days in. The original synthetic PDF opens from its title. The illustration is independent of workspace state.
 
-Spacing: 4, 8, 12, 16, 24, 32, 48, 64, 96. Application uses a 232px sidebar and fluid main area with 40px gutters; mobile uses a native expandable menu. Landing page uses equal 80px gutters at 1440 and 24px at mobile. Radius 6px controls, 10px panels, 14px large app frame. Borders separate evidence rows. Shadows only on the hero app frame and inspection dialog.
+## Layout and behavior
 
-Composition: left-aligned product explanation above a full-width comparison window, then the extraction/verification workflow. Dense evidence rows and aligned buyer columns carry the application. Status summaries are useful counts from the actual current run. Avoid repeated KPI cards. Comparison rows expand into citations and explicit checks.
+Content and navigation share a 1280px maximum width and 16px mobile gutters. The workspace header contains identity and privacy scope. A secondary route bar folds into an Escape-aware menu at 980px. Reset stays separate from the comparison action.
 
-Motion: a single 240ms hero entrance, 160ms button/row interactions and dialog opening. All nonessential motion disabled with prefers-reduced-motion. Motion Primitives transition-panel pattern inspected; CSS is sufficient for these short state transitions.
+The comparison identifies the saved run and its effective date. Totals remain stable while filtering evidence groups. A common filename appears once only if every finding in a group uses that record. Different files stay in their own cells. Wide comparisons scroll within a named, keyboard-focusable region. At 800px and below buyers stack under their evidence type with explicit names.
 
-Accessibility: visible labels, native buttons/links/dialog, skip link, clear keyboard focus, text statuses, live async messages, 44px targets, no hover-only information. Tables scroll only inside a labeled region; mobile comparison becomes stacked buyer results. No artificial viewport heights on workflow pages.
+Use native dialogs and controls. A reviewer can open a result with Enter, follow a citation to the exact highlighted text or switch to the original, then press Escape to return to the launching cell. The rule editor keeps its preview and confirmation outside the scrolling field list. Keep 44px touch heights, visible focus, status announcements and keyboard operation. Reduced motion disables the short hero entrance and control transitions.
 
-Skill precedence: the user's functional SaaS, synthetic labeling and restrained-motion requirements override Taste's static-export, random effect, full-screen marketing-section and no-sample-label defaults. Taste contributes real UI, consistent tokens, equal edges, plain copy and browser refinement. No simulated AI claims.
+## Browser checks
+
+Run the local Worker preview and Playwright as described in README.md. The local layout test provisions a synthetic private tenant, uploads a two-page PDF, checks six long buyer names, runs comparison, opens page two and saves a review. It checks widths from 320 to 1440px. Inspect the landing, vault, comparison, rule editor and source panel at 1440×900 and 390×844 after visual changes.

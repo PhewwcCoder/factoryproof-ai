@@ -22,13 +22,13 @@ import type { Evidence, Finding, Requirement } from '@/lib/types';
 import { useWorkspace } from './workspace-context';
 import { Empty, StatusBadge } from './ui';
 const Inspection = dynamic(() => import('./inspection').then((m) => m.Inspection), { ssr: false });
-const titles: Record<string, [string, string]> = {
-  overview: ['Workspace overview', 'An evidence-led view of your preparation.'],
-  evidence: ['Evidence vault', 'Original records, extracted facts, and the passages behind them.'],
-  buyers: ['Buyer requirements', 'Explicit conditions, maintained buyer by buyer.'],
-  compare: ['Cross-buyer comparison', 'One document. Different requirements. Every decision explained.'],
-  reviews: ['Human review', 'Resolve uncertainty with the original evidence in view.'],
-  reports: ['Evidence reports', 'Prepare a source-linked report for each buyer.'],
+const titles: Record<string, string> = {
+  overview: 'Workspace overview',
+  evidence: 'Evidence vault',
+  buyers: 'Buyer requirements',
+  compare: 'Cross-buyer comparison',
+  reviews: 'Human review',
+  reports: 'Evidence reports',
 };
 export function WorkspaceView({ screen }: { screen: string }) {
   const {
@@ -52,8 +52,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
     ),
     [edit, setEdit] = useState<Requirement | null>(null),
     [adding, setAdding] = useState(false),
-    [buyerName, setBuyerName] = useState(''),
-    [searchIds, setSearchIds] = useState<string[] | null>(null);
+    [buyerName, setBuyerName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const findings = data.run?.findings || [];
   const pending = findings.filter((f) => !f.review).length;
@@ -67,8 +66,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
     setError('');
     setMessage('');
     try {
-      if (name === 'search') await fn();
-      else await mutate(name, fn);
+      await mutate(name, fn);
       setMessage(success);
     } catch (e) {
       setError((e as Error).message);
@@ -100,17 +98,27 @@ export function WorkspaceView({ screen }: { screen: string }) {
           : !reference
             ? 'Choose an assessment date.'
             : '';
-
+  const matches = data.documents.filter(
+    (d) =>
+      (filter === 'all' || d.processing_status === filter) &&
+      (!query.trim() ||
+        query
+          .trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .some((term) =>
+            [
+              d.name,
+              String(d.facts.evidence_type ?? '').replaceAll('_', ' '),
+              ...d.pages.map((p) => p.text),
+            ].some((s) => s.toLowerCase().includes(term)),
+          )),
+  );
   return (
     <main id="main" className="content">
-      <div className="breadcrumb">
-        Workspace <ChevronRight size={13} />
-        <span>{titles[screen][0]}</span>
-      </div>
       <div className="page-heading">
         <div>
-          <h1>{titles[screen][0]}</h1>
-          <p>{titles[screen][1]}</p>
+          <h1>{titles[screen]}</h1>
         </div>
         <div className="heading-actions">
           {screen === 'evidence' && canWrite && !data.demo ? (
@@ -143,8 +151,9 @@ export function WorkspaceView({ screen }: { screen: string }) {
               {busy === 'verify' ? 'Verifying…' : 'Run comparison'}
             </button>
           ) : (
-            <Link className="button primary" href="/workspace/compare">
-              Open comparison
+            <Link className={run ? 'button secondary' : 'button primary'} href="/workspace/compare">
+              {screen === 'evidence' ? 'Select buyers & compare' : 'Open comparison'}
+              <ChevronRight size={16} />
             </Link>
           )}
         </div>
@@ -153,7 +162,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
         ref={fileRef}
         type="file"
         accept=".pdf,.txt"
-        className="sr-only"
+        hidden
         aria-label="Upload evidence file"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -194,11 +203,9 @@ export function WorkspaceView({ screen }: { screen: string }) {
                       )
                     }
                   />
-                  <span className="buyer-mark mini">{b.initials}</span>
                   {b.name}
                 </label>
               ))}
-              {data.demo && <span className="fictional-label">Fictional checklists</span>}
             </div>
             <label className="reference-date">
               Evaluate as of
@@ -248,8 +255,13 @@ export function WorkspaceView({ screen }: { screen: string }) {
             <section className="table-panel">
               <div className="panel-title">
                 <h2>Evidence requiring attention</h2>
-                <Link href="/workspace/reviews">View review queue</Link>
+                <Link href="/workspace/reviews">Review queue</Link>
               </div>
+              {!findings.some((f) => f.status !== 'SUPPORTED') && (
+                <p className="notice">
+                  {run ? 'No open evidence gaps.' : 'Run a comparison to see any gaps.'}
+                </p>
+              )}
               {findings
                 .filter((f) => f.status !== 'SUPPORTED')
                 .slice(0, 5)
@@ -274,7 +286,17 @@ export function WorkspaceView({ screen }: { screen: string }) {
                 <button className="list-row" key={d.id} onClick={() => setSelected({ document: d })}>
                   <FileText size={19} />
                   <span>
-                    <strong>{d.name}</strong>
+                    <strong>
+                      {d.name.split(/(_)/).map((part, i) =>
+                        part === '_' ? (
+                          <span key={i}>
+                            _<wbr />
+                          </span>
+                        ) : (
+                          part
+                        ),
+                      )}
+                    </strong>
                     <small>
                       {d.processing_status.replaceAll('_', ' ')} · Version {d.version}
                     </small>
@@ -292,37 +314,16 @@ export function WorkspaceView({ screen }: { screen: string }) {
       {screen === 'evidence' && (
         <>
           <div className="vault-search">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action(
-                  'search',
-                  async () => {
-                    const results = await api<{ document: Evidence }[]>(
-                      `/search?q=${encodeURIComponent(query)}`,
-                    );
-                    setSearchIds(results.map((r) => r.document.id));
-                  },
-                  'Search matches terms in extracted source text.',
-                );
-              }}
-            >
-              <label className="search-box">
-                <Search size={18} />
-                <input
-                  aria-label="Search evidence"
-                  placeholder="Search documents or evidence content…"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setSearchIds(null);
-                  }}
-                />
-              </label>
-              <button className="button secondary" disabled={!!busy}>
-                Search evidence
-              </button>
-            </form>
+            <label className="search-box">
+              <Search size={18} />
+              <input
+                type="search"
+                aria-label="Search evidence"
+                placeholder="Search files, types or passages"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
             <label className="filter-label">
               Processing status
               <select value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -335,29 +336,26 @@ export function WorkspaceView({ screen }: { screen: string }) {
             </label>
           </div>
           <div
-            className="upload-zone"
+            className="vault-note"
+            role="status"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
               if (canWrite && !data.demo && e.dataTransfer.files[0]) void upload(e.dataTransfer.files[0]);
             }}
           >
-            <Upload size={22} />
-            <div>
-              <strong>
-                {data.demo ? 'Start with the fire drill record.' : 'Keep every source in one place.'}
-              </strong>
-              <p>
-                {data.demo
-                  ? 'Inspect the original, then select both buyers and run the comparison. Extraction reads these actual PDFs; no fixture results are used.'
-                  : 'Drop a PDF or text file here, or use Upload evidence. Up to 1 MB per document.'}
-              </p>
-              {data.demo && (
-                <Link href="/workspace/compare" className="button secondary">
-                  Select buyers & compare <ChevronRight size={16} />
-                </Link>
-              )}
-            </div>
+            <span>
+              {matches.length} of {data.documents.length} records
+            </span>
+            <span>
+              {processing
+                ? 'Extracting native text…'
+                : data.demo
+                  ? 'Sample PDFs only. Select a file to inspect its source.'
+                  : canWrite
+                    ? 'Drop a PDF or UTF-8 text file here · 1 MB maximum'
+                    : 'Read-only evidence access'}
+            </span>
           </div>
           <div className="table-panel evidence-table">
             <div className="evidence-header">
@@ -367,58 +365,55 @@ export function WorkspaceView({ screen }: { screen: string }) {
               <span>Version</span>
               <span />
             </div>
-            {data.documents
-              .filter(
-                (d) =>
-                  (filter === 'all' || d.processing_status === filter) &&
-                  (searchIds ? searchIds.includes(d.id) : d.name.toLowerCase().includes(query.toLowerCase())),
-              )
-              .map((d) => (
-                <div className="evidence-row" key={d.id}>
-                  <button className="document-name" onClick={() => setSelected({ document: d })}>
-                    <span className="file-icon">
-                      <FileText size={21} />
-                    </span>
-                    <span>
-                      <strong>{d.name}</strong>
-                      <small>
-                        {d.synthetic ? 'Synthetic record' : 'Uploaded document'} ·{' '}
-                        {(d.size / 1024).toFixed(1)} KB
-                      </small>
-                    </span>
-                  </button>
-                  <span className="meta">
-                    {String(d.facts.evidence_type || 'Unclassified').replaceAll('_', ' ')}
+            {matches.map((d) => (
+              <div className="evidence-row" key={d.id}>
+                <button
+                  className="document-name"
+                  aria-label={'Inspect ' + d.name}
+                  onClick={() => setSelected({ document: d })}
+                >
+                  <span className="file-icon">
+                    <FileText size={21} />
                   </span>
-                  <span className={`processing ${d.processing_status === 'ready' ? 'ready' : ''}`}>
-                    {d.processing_status === 'ready' ? <Check size={14} /> : <CircleHelp size={14} />}{' '}
-                    {d.processing_status.replaceAll('_', ' ')}
+                  <span>
+                    <strong>{d.name}</strong>
+                    <small>
+                      {d.synthetic ? 'Synthetic record' : 'Uploaded document'} · {(d.size / 1024).toFixed(1)}{' '}
+                      KB
+                    </small>
                   </span>
-                  <span className="meta">v{d.version}</span>
-                  <button
-                    className="icon-button"
-                    disabled={!!busy || !canWrite || d.processing_status === 'processing'}
-                    aria-label={`Reprocess ${d.name}`}
-                    onClick={() =>
-                      action(
-                        'process',
-                        () => api(`/documents/${d.id}/process`, { method: 'POST' }),
-                        'Extraction restarted.',
-                      )
-                    }
-                  >
-                    <RefreshCw size={15} />
-                  </button>
-                </div>
-              ))}
+                </button>
+                <span className="meta">
+                  {String(d.facts.evidence_type || 'Unclassified').replaceAll('_', ' ')}
+                </span>
+                <span className={`processing ${d.processing_status === 'ready' ? 'ready' : ''}`}>
+                  {d.processing_status === 'ready' ? <Check size={14} /> : <CircleHelp size={14} />}{' '}
+                  {d.processing_status.replaceAll('_', ' ')}
+                </span>
+                <span className="meta">v{d.version}</span>
+                <button
+                  title="Reprocess file"
+                  className="icon-button"
+                  disabled={!!busy || !canWrite || d.processing_status === 'processing'}
+                  aria-label={`Reprocess ${d.name}`}
+                  onClick={() =>
+                    action(
+                      'process',
+                      () => api(`/documents/${d.id}/process`, { method: 'POST' }),
+                      'Extraction restarted.',
+                    )
+                  }
+                >
+                  <RefreshCw size={15} />
+                </button>
+              </div>
+            ))}
           </div>
-          {data.documents.filter(
-            (d) =>
-              (filter === 'all' || d.processing_status === filter) &&
-              (searchIds ? searchIds.includes(d.id) : d.name.toLowerCase().includes(query.toLowerCase())),
-          ).length === 0 && (
+          {matches.length === 0 && (
             <Empty title="No matching evidence">
-              Try another search or upload a relevant source document.
+              {data.documents.length
+                ? 'Clear your search or select all processing states.'
+                : 'A workspace writer can upload a PDF or text file.'}
             </Empty>
           )}
         </>
@@ -510,8 +505,10 @@ export function WorkspaceView({ screen }: { screen: string }) {
                           {r.signatures.map((s) => (
                             <span key={s}>{s.replaceAll('_', ' ')} signature</span>
                           ))}
-                          {r.minimum_frequency && <span>Minimum frequency: {r.minimum_frequency}</span>}
-                          {r.minimum_value && <span>Threshold: {r.minimum_value}</span>}
+                          {r.minimum_frequency !== null && (
+                            <span>Minimum frequency: {r.minimum_frequency}</span>
+                          )}
+                          {r.minimum_value !== null && <span>Threshold: {r.minimum_value}</span>}
                         </div>
                       </div>
                       <button className="button secondary" disabled={!canWrite} onClick={() => setEdit(r)}>
@@ -539,6 +536,9 @@ export function WorkspaceView({ screen }: { screen: string }) {
               </select>
             </label>
           </div>
+          {((filter === 'pending' && !pending) || (filter === 'reviewed' && pending === findings.length)) && (
+            <Empty title="No matching findings">Choose All findings to see the saved review queue.</Empty>
+          )}
           <div className="table-panel">
             {findings
               .filter((f) => (filter === 'pending' ? !f.review : filter === 'reviewed' ? !!f.review : true))
@@ -719,144 +719,144 @@ function RuleEditor({
             <X size={20} />
           </button>
         </div>
-        {rule.id !== 'new' && (
-          <div className="notice">
-            <div>
-              <strong>Original clause · Current version {rule.version}</strong>
-              <p>{rule.original_text ?? rule.text}</p>
-              <small>{rule.original_source ?? rule.source_reference}</small>
+        <div className="rule-fields">
+          {rule.id !== 'new' && (
+            <div className="notice">
+              <div>
+                <strong>Original clause · Current version {rule.version}</strong>
+                <p>{rule.original_text ?? rule.text}</p>
+                <small>{rule.original_source ?? rule.source_reference}</small>
+              </div>
             </div>
+          )}
+          <label>
+            Requirement title
+            <input
+              required
+              maxLength={200}
+              value={value.title}
+              onChange={(e) => setValue({ ...value, title: e.target.value })}
+            />
+          </label>
+          <label>
+            Requirement text
+            <textarea
+              required
+              value={value.text}
+              onChange={(e) => setValue({ ...value, text: e.target.value })}
+            />
+          </label>
+          <div className="form-grid">
+            {' '}
+            <label>
+              Evidence type
+              <input
+                required
+                value={value.evidence_type}
+                onChange={(e) => setValue({ ...value, evidence_type: e.target.value.replaceAll(' ', '_') })}
+              />
+            </label>
+            <label>
+              Date window (months)
+              <input
+                type="number"
+                min={1}
+                max={120}
+                value={value.months || ''}
+                onChange={(e) =>
+                  setValue({ ...value, months: e.target.value ? Number(e.target.value) : null })
+                }
+              />
+            </label>
+            <label>
+              Date window (days)
+              <input
+                type="number"
+                min={1}
+                max={3650}
+                value={value.days || ''}
+                onChange={(e) => setValue({ ...value, days: e.target.value ? Number(e.target.value) : null })}
+              />
+            </label>
+            <label>
+              Period start
+              <input
+                type="date"
+                value={value.period_start || ''}
+                onChange={(e) => setValue({ ...value, period_start: e.target.value || null })}
+              />
+            </label>
+            <label>
+              Period end
+              <input
+                type="date"
+                value={value.period_end || ''}
+                onChange={(e) => setValue({ ...value, period_end: e.target.value || null })}
+              />
+            </label>
+            <label>
+              Scope
+              <input
+                required
+                value={value.scope}
+                onChange={(e) => setValue({ ...value, scope: e.target.value })}
+              />
+            </label>
+            <label>
+              Minimum frequency
+              <input
+                type="number"
+                min={0}
+                step="any"
+                value={value.minimum_frequency ?? ''}
+                onChange={(e) =>
+                  setValue({ ...value, minimum_frequency: e.target.value ? Number(e.target.value) : null })
+                }
+              />
+            </label>
+            <label>
+              Numeric threshold
+              <input
+                type="number"
+                step="any"
+                value={value.minimum_value ?? ''}
+                onChange={(e) =>
+                  setValue({ ...value, minimum_value: e.target.value ? Number(e.target.value) : null })
+                }
+              />
+            </label>
+            <label>
+              Required signatures
+              <input
+                defaultValue={value.signatures.join(', ')}
+                onChange={(e) =>
+                  setValue({
+                    ...value,
+                    signatures: e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </label>
           </div>
-        )}
-        <label>
-          Requirement title
-          <input
-            required
-            maxLength={200}
-            value={value.title}
-            onChange={(e) => setValue({ ...value, title: e.target.value })}
-          />
-        </label>
-        <label>
-          Requirement text
-          <textarea
-            required
-            value={value.text}
-            onChange={(e) => setValue({ ...value, text: e.target.value })}
-          />
-        </label>
-        <div
-          className="form-grid"
-          onChange={(e) => {
-            const box = e.currentTarget.closest('form')?.querySelector<HTMLInputElement>('[name=confirmed]');
-            if (box) box.checked = false;
-          }}
-        >
-          {' '}
           <label>
-            Evidence type
+            Checklist source
             <input
               required
-              value={value.evidence_type}
-              onChange={(e) => setValue({ ...value, evidence_type: e.target.value.replaceAll(' ', '_') })}
-            />
-          </label>
-          <label>
-            Date window (months)
-            <input
-              type="number"
-              min={1}
-              max={120}
-              value={value.months || ''}
-              onChange={(e) => setValue({ ...value, months: e.target.value ? Number(e.target.value) : null })}
-            />
-          </label>
-          <label>
-            Date window (days)
-            <input
-              type="number"
-              min={1}
-              max={3650}
-              value={value.days || ''}
-              onChange={(e) => setValue({ ...value, days: e.target.value ? Number(e.target.value) : null })}
-            />
-          </label>
-          <label>
-            Period start
-            <input
-              type="date"
-              value={value.period_start || ''}
-              onChange={(e) => setValue({ ...value, period_start: e.target.value || null })}
-            />
-          </label>
-          <label>
-            Period end
-            <input
-              type="date"
-              value={value.period_end || ''}
-              onChange={(e) => setValue({ ...value, period_end: e.target.value || null })}
-            />
-          </label>
-          <label>
-            Scope
-            <input
-              required
-              value={value.scope}
-              onChange={(e) => setValue({ ...value, scope: e.target.value })}
-            />
-          </label>
-          <label>
-            Minimum frequency
-            <input
-              type="number"
-              min={1}
-              value={value.minimum_frequency || ''}
-              onChange={(e) =>
-                setValue({ ...value, minimum_frequency: e.target.value ? Number(e.target.value) : null })
-              }
-            />
-          </label>
-          <label>
-            Numeric threshold
-            <input
-              type="number"
-              step="any"
-              value={value.minimum_value ?? ''}
-              onChange={(e) =>
-                setValue({ ...value, minimum_value: e.target.value ? Number(e.target.value) : null })
-              }
-            />
-          </label>
-          <label>
-            Required signatures
-            <input
-              value={value.signatures.join(', ')}
-              onChange={(e) =>
-                setValue({
-                  ...value,
-                  signatures: e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                })
-              }
+              value={value.source_reference}
+              onChange={(e) => setValue({ ...value, source_reference: e.target.value })}
             />
           </label>
         </div>
-        <label>
-          Checklist source
-          <input
-            required
-            value={value.source_reference}
-            onChange={(e) => setValue({ ...value, source_reference: e.target.value })}
-          />
-        </label>
-        <div className="condition-preview">
+        <div className="condition-preview" aria-live="polite">
           <strong>Executable conditions</strong>
           <p>{conditions(value)}</p>
         </div>
         <label className="buyer-choice">
-          <input type="checkbox" name="confirmed" required />I reviewed the wording against these conditions.
+          <input type="checkbox" name="confirmed" key={JSON.stringify(value)} required />I reviewed the
+          wording against these conditions.
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="button primary" disabled={busy}>
