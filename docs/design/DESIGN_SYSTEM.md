@@ -20,3 +20,7 @@ Use native dialogs and controls. A reviewer can open a result with Enter, follow
 ## Browser checks
 
 Run the local Worker preview and Playwright as described in README.md. The local layout test provisions a synthetic private tenant, uploads a two-page PDF, checks six long buyer names, runs comparison, opens page two and saves a review. It checks widths from 320 to 1440px. Inspect the landing, vault, comparison, rule editor and source panel at 1440×900 and 390×844 after visual changes.
+
+## Collection view
+
+The results and collection buttons share a labeled group. Keep the run label, stale warning and unfiltered summary above them. The register aligns scope and time, requested action and reason, then direct buyer links. Each link shows the rule version and saved check number. On narrow screens these three areas stack. Closing inspection restores the launch control. The collection count denotes requests and the detail count denotes affected checks.

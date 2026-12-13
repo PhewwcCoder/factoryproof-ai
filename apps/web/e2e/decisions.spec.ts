@@ -61,6 +61,8 @@ async function reports(page: Page, id: string) {
       .click();
     const body = readFileSync(await (await download).path(), 'utf8');
     expect(body).toContain(id);
+    expect(body).toContain('## What to collect');
+    expect(body).not.toContain((i ? 'A' : 'B') + '-WAGE-01');
     expect(body).toContain(b + '-TRAIN-01');
     expect(body).not.toContain((i ? 'A' : 'B') + '-FIRE-01');
     expect(body).toContain(i ? '12 calendar months' : '9 calendar months');
@@ -72,10 +74,31 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await runButton(page).click();
   await expect(page.getByText('10 requirements checked')).toBeVisible();
   const old = (await state(page)).run!;
+  const collect = page.getByRole('button', { name: /What to collect/ });
+  await collect.click();
+  await expect(page.getByText('4 requests · 6 affected checks')).toBeVisible();
+  const wages = page.locator('.collection-row').filter({ hasText: 'Wage summary' });
+  await expect(wages).toContainText('2026-09-01 through 2026-11-30');
+  for (const key of ['A-WAGE-01', 'B-WAGE-01']) {
+    const link = wages.getByRole('button', { name: new RegExp(key) });
+    await link.click();
+    await expect(page.locator('dialog')).toContainText(key);
+    await expect(page.locator('dialog')).toContainText('No supporting document');
+    await expect(page.locator('dialog mark')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(link).toBeFocused();
+  }
+  await page.getByRole('button', { name: /B-COMMITTEE-01/ }).click();
+  await expect(page.locator('dialog mark')).toContainText('Worker representative signature');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Buyer results' }).click();
   await edit(page);
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await expect(row(page, 'Fire drill record')).toContainText('2026-06-26');
   await expect(page.getByText(old.id, { exact: false })).toBeVisible();
+  await collect.click();
+  await expect(page.getByText('4 requests · 6 affected checks')).toBeVisible();
+  await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await runButton(page).click();
   await expect(row(page, 'Fire drill record').getByText('Supported', { exact: true })).toHaveCount(2);
   await expect(page.locator('main')).not.toContainText('Supported by one.');
@@ -91,6 +114,9 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await fire.locator('.finding-button').first().click();
   await expect(page.locator('dialog mark')).toHaveText('Exercise date\n2026-04-26');
   await page.keyboard.press('Escape');
+  await collect.click();
+  await expect(page.getByText('3 requests · 5 affected checks')).toBeVisible();
+  await expect(page.locator('.collection-row').filter({ hasText: 'A-FIRE-01' })).toHaveCount(0);
   await reports(page, run.id);
 });
 
@@ -122,6 +148,7 @@ test('R06 and R07, selection, history, reprocessing and reviewed report', async 
   await expect(page.getByText('5 requirements checked')).toBeVisible();
   const first = (await state(page)).run!;
   const path = '/api/runs/' + first.id;
+  expect((await page.request.get(path + '/report?buyer=')).status()).toBe(404);
   expect((await page.request.get(path + '/report?buyer=buyer-b')).status()).toBe(404);
   expect((await page.request.get(path + '/report?final=true&buyer=buyer-a')).status()).toBe(409);
   const post = async (url: string, data = {}) =>
@@ -152,6 +179,7 @@ test('R06 and R07, selection, history, reprocessing and reviewed report', async 
   const report = await page.request.get(path + '/report?final=true&buyer=buyer-a');
   expect(report.ok()).toBe(true);
   expect(await report.text()).toContain('INSUFFICIENT');
+  expect(await report.text()).toContain('## What to collect');
   expect(await report.text()).toContain('Confirmed the saved result.');
   expect(await report.text()).not.toContain('B-WAGE');
   const id = second.findings.find((f) => f.document_id)!.document_id;

@@ -403,9 +403,9 @@ api.get('/runs/:id/report', async (c) => {
   const s = c.get('session'),
     run = await get<NonNullable<Workspace['run']>>(c.env, s.tenant_id, c.req.param('id'), 'run');
   if (!run) fail(404, 'Run not found.');
-  const findings = run.findings.filter(
-    (f) => !c.req.query('buyer') || f.requirement.buyer_id === c.req.query('buyer'),
-  );
+  const buyer = c.req.query('buyer');
+  const findings =
+    buyer === undefined ? run.findings : run.findings.filter((f) => f.requirement.buyer_id === buyer);
   if (!findings.length) fail(404, 'No findings for this buyer.');
   const final = c.req.query('final') === 'true';
   if (final && findings.some((f) => f.review?.decision !== 'approved'))

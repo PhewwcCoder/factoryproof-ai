@@ -1,3 +1,5 @@
+import { collect } from '../lib/collection';
+import { reportFor } from '../server/report';
 import { evaluate } from '../server/comparison';
 import { summary, changed, decisive } from '../lib/run';
 import type { Workspace } from '../lib/types';
@@ -152,4 +154,98 @@ it('tracks re-extraction and legacy freshness independently of document versions
   expect(changed({ ...data, run: { ...run, records: undefined } }, ids, date)).toContain(
     'Legacy run lacks input history',
   );
+});
+function sampleRun() {
+  return {
+    id: 'sample',
+    created_at: date,
+    ...evaluate(structuredClone(rules) as Requirement[], [...documents.values()], date, buyers),
+  };
+}
+it('maps six actual PDF gaps to four requests without altering a finding', () => {
+  const run = sampleRun(),
+    before = structuredClone(run),
+    items = collect(run);
+  expect(items).toHaveLength(4);
+  expect(items.flatMap((i) => i.origins)).toHaveLength(6);
+  expect(items.slice(0, 2).map((i) => i.buyerIds.length)).toEqual([2, 2]);
+  const wage = items.find((i) => i.title === 'Wage summary')!;
+  expect(wage.origins.map((o) => o.finding.requirement.id).sort()).toEqual(['A-WAGE-01', 'B-WAGE-01']);
+  expect(wage.period).toBe('2026-09-01 through 2026-11-30');
+  expect(items.find((i) => i.title === 'Electrical inspection')!.next).toContain('inspector');
+  expect(items.find((i) => i.title === 'Safety committee minutes')!.next).toContain('worker representative');
+  const linked = items.flatMap((item) => item.origins.map((o) => o.finding.id + ':' + o.index)).sort();
+  expect(linked).toEqual(
+    run.findings
+      .flatMap((f) => f.checks.flatMap((c, i) => (c.status === 'SUPPORTED' ? [] : [f.id + ':' + i])))
+      .sort(),
+  );
+  expect(run).toEqual(before);
+  const edit = structuredClone(rules) as Requirement[];
+  edit.find((r) => r.id === 'A-FIRE-01')!.months = 9;
+  const updated = collect({ ...run, ...evaluate(edit, [...documents.values()], date, buyers) });
+  expect(updated.map((i) => i.title).sort()).toEqual(
+    items
+      .filter((i) => i.title !== 'Fire drill record')
+      .map((i) => i.title)
+      .sort(),
+  );
+  expect(updated.flatMap((i) => i.origins)).toHaveLength(5);
+  expect(collect({ ...run, findings: run.findings.filter((f) => f.status === 'SUPPORTED') })).toEqual([]);
+});
+it.each([
+  ['site', { scope: 'Other unit' }],
+  ['role', { signatures: ['manager'] }],
+  ['period', { period_start: '2026-08-01' }],
+  ['threshold', { minimum_value: 5 }],
+  ['unknown period', { period_end: null }],
+] as const)('keeps incompatible %s requests apart', (_, change) => {
+  const run = sampleRun();
+  Object.assign(run.findings.find((f) => f.requirement.id === 'A-WAGE-01')!.requirement, change);
+  expect(collect(run)).toHaveLength(5);
+});
+it('distinguishes unknown events, sign-off roles, duplicates and conflicts', () => {
+  const run = sampleRun();
+  const wage = run.findings.find((f) => f.requirement.id === 'A-WAGE-01')!;
+  const duplicate = structuredClone(wage);
+  duplicate.id = 'copy';
+  duplicate.requirement.id = 'another-rule';
+  run.findings = [wage, duplicate];
+  expect(collect(run)).toHaveLength(1);
+  expect(collect(run)[0].buyerIds).toHaveLength(1);
+  expect(collect(run)[0].origins).toHaveLength(2);
+  for (const f of run.findings) Object.assign(f.requirement, { period_start: null, period_end: null });
+  expect(collect(run)).toHaveLength(2);
+  const minutes = sampleRun().findings.find((f) => f.requirement.id === 'B-COMMITTEE-01')!;
+  const other = structuredClone(minutes);
+  other.id = 'other';
+  other.checks.find((c) => c.status === 'INSUFFICIENT')!.field = 'signature:management_chair';
+  expect(collect({ ...run, findings: [minutes, other] })).toHaveLength(2);
+  minutes.checks = [
+    { rule: 'conflict', status: 'NEEDS_REVIEW', reason: 'unstructured text', citation: null },
+  ];
+  minutes.status = 'NEEDS_REVIEW';
+  expect(collect({ ...run, findings: [minutes] })[0].action).toBe('Check a conflict');
+});
+it.each([true, false])('limits preparation report collection to one buyer, reviewed=%s', (final) => {
+  const run = sampleRun();
+  const onlyA = run.findings.filter((f) => f.requirement.buyer_id === 'buyer-a');
+  const report = reportFor(run, onlyA, final, true, 'https://example.invalid');
+  const list = report.split('## What to collect')[1].split('\n\n## ')[0];
+  expect(list).toContain('A-WAGE-01');
+  expect(list).toContain('A-ELEC-01');
+  expect(list).toContain('A-FIRE-01');
+  expect(report).not.toMatch(/B-WAGE-01|B-FIRE-01|worker representative|Buyer b ·/);
+});
+it('orders evidence consistently across independent database insertion orders', () => {
+  const run = sampleRun();
+  const order = (findings: typeof run.findings) => Array.from(summary(findings).groups.keys());
+  expect(order([...run.findings].reverse())).toEqual(order(run.findings));
+  expect(order(run.findings)).toEqual([
+    'fire_drill',
+    'safety_training',
+    'electrical_inspection',
+    'worker_committee',
+    'wage_register',
+  ]);
 });

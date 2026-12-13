@@ -10,21 +10,24 @@ export function Inspection({
   document,
   finding,
   runId,
+  checkIndex,
   onClose,
 }: {
   runId?: string;
+  checkIndex?: number;
   document?: Evidence;
   finding?: Finding;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { data, mutate } = useWorkspace();
+  const focusCheck = finding && (checkIndex === undefined ? decisive(finding) : finding.checks[checkIndex]);
   const [note, setNote] = useState(''),
     [decision, setDecision] = useState('approved'),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(false),
-    [citation, setCitation] = useState(finding ? decisive(finding)?.citation : null),
+    [citation, setCitation] = useState(focusCheck?.citation),
     [selectedPage, setPage] = useState<number>();
   const [unavailable, setUnavailable] = useState(false);
   async function previewOriginal() {
@@ -173,10 +176,13 @@ export function Inspection({
               <p>{finding.requirement.text}</p>
               <div className="check-list">
                 {[...finding.checks]
-                  .sort((a, b) => Number(b === decisive(finding)) - Number(a === decisive(finding)))
+                  .sort((a, b) => Number(b === focusCheck) - Number(a === focusCheck))
                   .map((c, i) => (
                     <div className="check-item" key={i}>
-                      <StatusBadge status={c.status} />
+                      <div className="check-origin">
+                        <StatusBadge status={c.status} />
+                        <small>Check {finding.checks.indexOf(c) + 1}</small>
+                      </div>
                       <p>{c.reason}</p>
                       {c.citation && (
                         <blockquote>

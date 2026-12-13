@@ -1,3 +1,5 @@
+import { collect } from '@/lib/collection';
+import { CollectionList } from './collection-list';
 import { FileText, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import type { Finding, Run } from '@/lib/types';
@@ -23,7 +25,9 @@ export function RunSummary({ run }: { run: Run }) {
     </div>
   );
 }
-export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding) => void }) {
+export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, index?: number) => void }) {
+  const [collecting, setCollecting] = useState(false);
+  const items = collect(run);
   const [filter, setFilter] = useState('All groups');
   const { groups, reused } = summary(run.findings),
     buyers = savedBuyers(run);
@@ -37,7 +41,16 @@ export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding) =
   return (
     <>
       <RunSummary run={run} />
-      <div className="table-panel">
+      <div className="view-switch" role="group" aria-label="Comparison view">
+        <button aria-pressed={!collecting} onClick={() => setCollecting(false)}>
+          Buyer results
+        </button>
+        <button aria-pressed={collecting} onClick={() => setCollecting(true)}>
+          What to collect <span>{items.length}</span>
+        </button>
+      </div>
+      {collecting && <CollectionList items={items} buyers={buyers} inspect={inspect} />}
+      <div hidden={collecting} className="table-panel">
         <div className="panel-toolbar">
           {buyers.length > 2 && <small>Scroll across to compare {buyers.length} buyers</small>}
           <div className="segmented" aria-label="Finding filter">

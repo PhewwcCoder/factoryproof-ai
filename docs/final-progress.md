@@ -39,3 +39,17 @@ Unique JS/CSS URLs from Chrome Resource Timing after production route loads, res
 | Shared CSS | 42875 / 11761 | 25865 / 9023 |
 
 Six Playwright journeys passed. No added runtime dependency. The inspection component remains lazy. Local screenshots use the before and m2 prefixes outside the repository.
+
+## M3 · What to collect
+
+With both buyers selected, open What to collect. Six affected checks produced four requests. The shared September through November 2026 wage row links to A-WAGE-01 and B-WAGE-01. A current electrical inspection record requires inspector sign-off. The remaining requests cover A’s drill window and B’s worker representative sign-off. The R02 rerun produced five affected checks and three requests. R05 independently produced seven affected checks and five requests.
+
+The pure collection projection, check links, and scoped report section are in apps/web/lib/collection.ts, components/collection-list.tsx and server/report.ts under apps/web. Regression coverage includes conflicting scope, period and role, missing event identity, duplicate rules, unmodified findings, an empty queue, stale runs, both wage links and the reviewed export. Evidence rows sort by filename, then type and rule, so timestamp ties cannot rearrange the register.
+
+Local verification passed with Node 24.19.0, Chrome 159 and Python 3.12.3. Run `npm --prefix apps/web run typecheck`, `npm --prefix apps/web run lint`, `npm --prefix apps/web test` (37 tests), `npm --prefix apps/web run build`, local migrations and preview, then `npm --prefix apps/web run test:e2e` (6 passed, none skipped). The new public dataset checks compare deployed asset inputs byte for byte with evaluated files and check source coverage. `python -m pytest tests` passed both, and `python -m ruff check services tests` passed.
+
+Final landing JS measured 493579 / 153038 bytes raw / gzip. Vault and comparison JS each measured 534445 / 166266 bytes. CSS measured 27528 / 9342 bytes. The additional register and request logic increased workspace JS by 3042 gzip bytes. Shared CSS decreased by 2419 gzip bytes.
+
+### Pending and limitations
+
+The existing main CI run failed during npm ci. Isolated npm 11.19.1 reproduced missing optional @emnapi/core and @emnapi/runtime entries. Track the lockfile correction independently. No production deployment or database migration was performed. No OCR, general narrative parsing, signature authentication, event linking across documents, task state or optimization is included. Use original records and reviewer judgment when the parser cannot resolve a condition. The next job is the separate BUILD-2 event reconciliation milestone.

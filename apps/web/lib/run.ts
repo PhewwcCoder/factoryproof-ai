@@ -33,7 +33,15 @@ export function summary(findings: Finding[]) {
   const counts: Record<Status, number> = { SUPPORTED: 0, INSUFFICIENT: 0, MISSING: 0, NEEDS_REVIEW: 0 };
   const users = new Map<string, Set<string>>(),
     groups = new Map<string, Finding[]>();
-  for (const f of findings) {
+  // Seed inserts can share a timestamp. Use the first filename for order only.
+  const ordered = [...findings].sort(
+    (a, b) =>
+      Number(!a.document_name) - Number(!b.document_name) ||
+      (a.document_name ?? '').localeCompare(b.document_name ?? '', 'en') ||
+      a.requirement.evidence_type.localeCompare(b.requirement.evidence_type, 'en') ||
+      a.requirement.id.localeCompare(b.requirement.id, 'en'),
+  );
+  for (const f of ordered) {
     counts[f.status]++;
     const { evidence_type, buyer_id } = f.requirement;
     if (!groups.has(evidence_type)) groups.set(evidence_type, []);

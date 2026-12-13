@@ -32,8 +32,16 @@ export default function Docs() {
             <li>Open the fire drill record and inspect its original PDF and extracted passages.</li>
             <li>Select both fictional buyers in Cross-buyer comparison, then choose Run comparison.</li>
             <li>
-              Inspect each finding, its exact passage, and its supporting page. Download a demonstration
-              report or reset the workspace.
+              Open a finding to inspect the supporting page. Missing records show the buyer clause instead.
+            </li>
+            <li>
+              Open What to collect. Follow both checks in the shared wage request back to the same reporting
+              period. Edit Buyer A’s drill wording and window to nine calendar months, confirm the preview and
+              save. The previous run stays visible until you rerun.
+            </li>
+            <li>
+              Download a draft for one buyer, or approve each of that buyer’s findings to export a reviewed
+              report. Reset the demo to restore the original rules.
             </li>
           </ol>
           <p>
@@ -42,6 +50,15 @@ export default function Docs() {
           <p>
             The fixed assessment date is December 26, 2026. The April 26 fire drill is outside Buyer A’s six
             calendar months and inside Buyer B’s twelve calendar months.
+          </p>
+        </section>
+        <section>
+          <h2>How requests are grouped</h2>
+          <p>
+            Only failed or unresolved checks enter the list. Requests can share a row when the unit, evidence
+            type, role, conditions and record or reporting period agree. Unclear event identities stay
+            separate. The list describes what to check next. It cannot confirm an activity or guarantee
+            approval. Each export groups only the included buyer’s checks.
           </p>
         </section>
         <section id="verification">

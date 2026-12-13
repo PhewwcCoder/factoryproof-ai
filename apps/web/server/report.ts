@@ -1,3 +1,4 @@
+import { collectionReport } from '../lib/collection';
 import type { Finding, Run } from '../lib/types';
 import { summary, savedBuyers, conditions } from '../lib/run';
 export function reportFor(run: Run, findings: Finding[], final: boolean, demo: boolean, url: string) {
@@ -20,6 +21,7 @@ export function reportFor(run: Run, findings: Finding[], final: boolean, demo: b
       ' missing · ' +
       counts.NEEDS_REVIEW +
       ' need review',
+    ...collectionReport(run, findings),
     ...findings.flatMap((f) => {
       const r = f.requirement,
         doc = run.records?.find((d) => d.id === f.document_id);

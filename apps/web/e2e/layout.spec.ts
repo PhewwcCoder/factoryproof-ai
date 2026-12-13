@@ -90,6 +90,9 @@ test('local private workspace, six buyers, page two, responsive keyboard review'
   await page.getByRole('button', { name: 'Run comparison' }).click();
   await expect(page.getByText('6 requirements checked')).toBeVisible();
   await expect(page.locator('.finding-button')).toHaveCount(6);
+  await page.getByRole('button', { name: /What to collect/ }).click();
+  await expect(page.getByText('No records to collect')).toBeVisible();
+  await page.getByRole('button', { name: 'Buyer results' }).click();
   for (const width of [1440, 1280, 768, 720, 390, 320]) {
     await page.setViewportSize({ width, height: width === 720 ? 450 : 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(

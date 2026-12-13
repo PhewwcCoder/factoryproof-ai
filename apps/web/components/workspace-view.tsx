@@ -47,9 +47,12 @@ export function WorkspaceView({ screen }: { screen: string }) {
     [localBusy, setBusy] = useState(''),
     [message, setMessage] = useState(''),
     [error, setError] = useState(''),
-    [selected, setSelected] = useState<{ document?: Evidence; runId?: string; finding?: Finding } | null>(
-      null,
-    ),
+    [selected, setSelected] = useState<{
+      document?: Evidence;
+      runId?: string;
+      checkIndex?: number;
+      finding?: Finding;
+    } | null>(null),
     [edit, setEdit] = useState<Requirement | null>(null),
     [adding, setAdding] = useState(false),
     [buyerName, setBuyerName] = useState('');
@@ -74,8 +77,13 @@ export function WorkspaceView({ screen }: { screen: string }) {
       setBusy('');
     }
   }
-  function inspect(f: Finding) {
-    setSelected({ finding: f, runId: run?.id, document: data.documents.find((d) => d.id === f.document_id) });
+  function inspect(f: Finding, checkIndex?: number) {
+    setSelected({
+      finding: f,
+      checkIndex,
+      runId: run?.id,
+      document: data.documents.find((d) => d.id === f.document_id),
+    });
   }
   async function upload(file: File) {
     const body = new FormData();
