@@ -9,6 +9,7 @@ export default function Docs() {
           <Brand />
           <nav>
             <Link href="/">Home</Link>
+            <Link href="/architecture">AI architecture</Link>
             <Link href="/workspace">Workspace</Link>
           </nav>
         </div>
@@ -28,9 +29,9 @@ export default function Docs() {
         <section>
           <h2>Try the public demonstration</h2>
           <ol>
-            <li>Open your isolated synthetic workspace. Four supplied PDFs appear in the Evidence Vault.</li>
+            <li>Open your isolated synthetic workspace. Eight records appear in the Evidence Vault: four supplied PDFs plus a Markdown certificate, an Excel register, a CSV record and a Bangla text record.</li>
             <li>Open the fire drill record and inspect its original PDF and extracted passages.</li>
-            <li>Select both fictional buyers in Cross-buyer comparison, then choose Run comparison.</li>
+            <li>Select the three fictional buyers in Cross-buyer comparison, then choose Run comparison. The Overview shows the readiness dashboard for the latest run.</li>
             <li>
               Open a finding to inspect the supporting page. Missing records show the buyer clause instead.
             </li>
@@ -64,9 +65,11 @@ export default function Docs() {
         <section id="verification">
           <h2>What actually runs</h2>
           <p>
-            Cloudflare Queues sends each original PDF to a Workers extraction consumer. Mozilla PDF.js through
-            unpdf extracts native text page by page. A conservative field parser preserves exact source
-            passages. The deterministic engine checks document type, scope, dates, calendar-month windows,
+            Cloudflare Queues sends each original file to a Workers extraction consumer. Mozilla PDF.js through
+            unpdf extracts native PDF text page by page; Excel workbooks are read one page per worksheet; CSV and
+            Markdown tables are flattened to cells; text is read as written. A conservative field parser
+            preserves exact source passages and normalises Bangla numerals and DD/MM/YYYY dates without
+            rewriting the quoted passage. The deterministic engine checks document type, scope, dates, calendar-month windows,
             signatures, attendance thresholds, certificate validity, and reporting periods.
           </p>
           <p>
@@ -76,9 +79,11 @@ export default function Docs() {
             as Needs review.
           </p>
           <p>
-            Requirements were manually transcribed from the supplied contact sheet. The original buyer JSON
-            and expected_results.csv were not present in the supplied folder. An independently maintained,
-            clearly labeled evaluation CSV tests all ten outcomes; application code never reads it.
+            Buyer A and B requirements were manually transcribed from the supplied contact sheet. The original
+            buyer JSON and expected_results.csv were not present in the supplied folder. Buyer C is a third
+            fictional checklist written by the team for the multi-format records, which a reproducible script
+            generates. An independently maintained, clearly labeled evaluation CSV tests all seventeen outcomes;
+            application code never reads it.
           </p>
           <ul>
             <li>
@@ -105,7 +110,7 @@ export default function Docs() {
             visitor to one workspace. Every private document request checks that session’s tenant.
           </p>
           <p>
-            Only the four supplied synthetic PDFs are public static assets. Public demo uploads are disabled
+            Only the eight synthetic demonstration records are public static assets. Public demo uploads are disabled
             to prevent visitors placing sensitive records in a trial. Demo data expires after 24 hours; a
             scheduled cleanup removes it. Reset invalidates the old session and creates a fresh workspace.
             Public comparisons and extraction retries are rate limited.
@@ -120,10 +125,10 @@ export default function Docs() {
             not cryptographic signature verification.
           </p>
           <p>
-            Private uploads accept PDF or UTF-8 text, up to 1 MB and 100 pages. Private accounts are
-            provisioned by an administrator. Hosted model extraction, embeddings, PostgreSQL/pgvector, and
-            Python intelligence workers can be added through the server module boundary; they are not
-            represented as enabled features.
+            Private uploads accept PDF, Excel (.xlsx), CSV, Markdown or UTF-8 text, up to 1 MB and 100 pages or
+            sheets. Private accounts are provisioned by an administrator. OCR, the FP-Extract fine-tuned
+            extractor and embedding retrieval are planned for the Congress Day release. They are described on
+            the <Link href="/architecture">AI architecture</Link> page and are not enabled in this version.
           </p>
           <p>
             Review approval confirms a finding, including a gap. It never changes the deterministic status. A

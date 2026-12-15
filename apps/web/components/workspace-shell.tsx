@@ -17,17 +17,19 @@ import { useState, useRef } from 'react';
 import { Brand } from './ui';
 import { useWorkspace } from './workspace-context';
 import { api } from '@/lib/api';
+import { LangToggle, useT } from '@/lib/i18n';
 const routes = [
-  { href: '/workspace', name: 'Overview', icon: LayoutDashboard },
-  { href: '/workspace/evidence', name: 'Evidence vault', icon: FileStack },
-  { href: '/workspace/buyers', name: 'Buyer requirements', icon: Users },
-  { href: '/workspace/compare', name: 'Cross-buyer comparison', icon: GitCompareArrows },
-  { href: '/workspace/reviews', name: 'Human review', icon: ClipboardCheck },
-  { href: '/workspace/reports', name: 'Reports', icon: ReceiptText },
-];
+  { href: '/workspace', name: 'nav.overview', icon: LayoutDashboard },
+  { href: '/workspace/evidence', name: 'nav.evidence', icon: FileStack },
+  { href: '/workspace/buyers', name: 'nav.buyers', icon: Users },
+  { href: '/workspace/compare', name: 'nav.compare', icon: GitCompareArrows },
+  { href: '/workspace/reviews', name: 'nav.reviews', icon: ClipboardCheck },
+  { href: '/workspace/reports', name: 'nav.reports', icon: ReceiptText },
+] as const;
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
-    { data, busy, mutate, blocked } = useWorkspace();
+    { data, busy, mutate, blocked } = useWorkspace(),
+    t = useT();
   const [menu, setMenu] = useState(false),
     [error, setError] = useState(''),
     [resetting, setResetting] = useState(false);
@@ -79,12 +81,13 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   aria-current={path === href ? 'page' : undefined}
                 >
                   <Icon size={17} />
-                  {name}
+                  {t(name)}
                   {href.endsWith('reviews') && pending > 0 && <small>{pending}</small>}
                 </Link>
               ))}
             </nav>
             <div className="utilities">
+              <LangToggle />
               {data.demo && (
                 <button
                   disabled={!!busy || resetting}

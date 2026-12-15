@@ -7,9 +7,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { extract } from '../server/extraction';
+import { asciiDigits, normalizeDate } from '../server/parsers/fields';
+import { csvCells } from '../server/parsers/text';
+import { serialDate } from '../server/parsers/xlsx';
+import { band, dashboard, readiness } from '../lib/kpi';
 import { monthsBefore, parsePages, verify } from '../server/domain';
 import type { Evidence, Requirement } from '../lib/types';
-import rules from '../../../datasets/public-demo/requirements/requirements.json';
+import allRules from '../../../datasets/public-demo/requirements/requirements.json';
+// R01–R05 and the collection regressions are defined on the original Buyer A + B pair.
+const rules = allRules.filter((r) => r.buyer_id !== 'buyer-c');
 const root = resolve(import.meta.dirname, '../../..');
 const dataset = resolve(root, 'datasets/public-demo/evidence');
 const golden = readFileSync(resolve(root, 'datasets/evaluations/public-demo-transcribed.csv'), 'utf8')
@@ -35,17 +41,19 @@ beforeAll(async () => {
     });
   }
 });
-describe('independent contact-sheet evaluation: actual supplied PDFs', () => {
+describe('independent evaluation: actual supplied PDFs and multi-format records', () => {
   for (const row of golden)
     it(row.id + ' → ' + row.status, () => {
-      const rule = rules.find((r) => r.id === row.id) as Requirement;
+      const rule = allRules.find((r) => r.id === row.id) as Requirement;
       expect(rule).toBeDefined();
       const doc = documents.get(row.file),
         result = verify(rule, doc, '2026-12-26');
       expect(result.status).toBe(row.status);
       if (doc) {
-        expect(doc.extraction_method).toContain('Real native PDF');
-        expect(doc.pages.length).toBe(1);
+        expect(doc.extraction_method).toMatch(
+          row.file.endsWith('.pdf') ? /Real native PDF/ : /parser \+ deterministic field extraction/,
+        );
+        expect(doc.pages.length).toBe(row.file.endsWith('.xlsx') ? 2 : 1);
         for (const check of result.checks.filter((c) => c.citation)) {
           expect(check.citation!.page).toBe(row.page);
           expect(doc.pages[row.page - 1].text).toContain(check.citation!.quote);
@@ -248,4 +256,71 @@ it('orders evidence consistently across independent database insertion orders', 
     'worker_committee',
     'wage_register',
   ]);
+});
+describe('multi-format and Bangla extraction', () => {
+  it('normalises Bangla numerals and DD/MM/YYYY dates without rewriting the source passage', () => {
+    expect(asciiDigits('১০/১২/২০২৬')).toBe('10/12/2026');
+    expect(normalizeDate('১০/১২/২০২৬')).toBe('2026-12-10');
+    expect(normalizeDate('5.1.2026')).toBe('2026-01-05');
+    expect(normalizeDate('2026-13-45')).toBe('2026-13-45');
+    const doc = documents.get('08_first_aid_inspection_bn.txt')!;
+    expect(doc.facts.event_date).toBe('2026-12-10');
+    expect(doc.citations.event_date.quote).toBe('পরিদর্শনের তারিখ\n১০/১২/২০২৬');
+    expect(doc.facts.signatures).toEqual(['safety_officer']);
+  });
+  it('reads Excel sheets as pages and CSV quoted cells as one value', () => {
+    const book = documents.get('06_overtime_register.xlsx')!;
+    expect(book.pages[1].text).toContain('Overtime hours (total)');
+    expect(book.facts).toMatchObject({ period_start: '2026-09-01', period_end: '2026-11-30' });
+    expect(csvCells('a,"b, c",d')).toEqual(['a', 'b, c', 'd']);
+    expect(documents.get('07_ppe_distribution_record.csv')!.facts.value).toBe(64);
+    expect(serialDate(46023)).toBe('2026-01-01');
+  });
+  it('rejects unsupported formats instead of guessing', async () => {
+    await expect(extract(new Uint8Array([1, 2]), 'x.docx')).rejects.toThrow('Unsupported file type');
+    await expect(extract(new Uint8Array([1, 2]), 'x.xlsx')).rejects.toThrow('valid Excel');
+  });
+  it('compares three buyers in one run and reuses the fire drill across B and C', () => {
+    const three = ['a', 'b', 'c'].map((s) => ({ id: s, key: 'buyer-' + s, name: s, initials: s, fictional: true }));
+    const result = evaluate(structuredClone(allRules) as Requirement[], [...documents.values()], '2026-12-26', three);
+    const { counts, checked, reused } = summary(result.findings);
+    expect(checked).toBe(17);
+    expect(counts).toEqual({ SUPPORTED: 8, INSUFFICIENT: 6, MISSING: 3, NEEDS_REVIEW: 0 });
+    expect([...reused]).toContain('01_fire_drill_log.pdf');
+  });
+});
+describe('readiness dashboard', () => {
+  it('scores each buyer from deterministic statuses and lists certificate validity', () => {
+    const three = ['a', 'b', 'c'].map((s) => ({ id: s, key: 'buyer-' + s, name: s, initials: s, fictional: true }));
+    const docs = [...documents.values()];
+    const result = evaluate(structuredClone(allRules) as Requirement[], docs, '2026-12-26', three);
+    const d = dashboard({ id: 'r', created_at: '2026-12-26', ...result }, docs);
+    // A: 2 supported, 2 insufficient, 1 missing → (2 + 0.5) / 5. C: 4 S, 2 I, 1 M → 4.5 / 7.
+    expect(d.perBuyer.map((b) => [b.buyer.key, b.score, b.band.label])).toEqual([
+      ['buyer-a', 50, 'Gaps to close'],
+      ['buyer-b', 50, 'Gaps to close'],
+      ['buyer-c', 64, 'Gaps to close'],
+    ]);
+    expect(d.score).toBe(56);
+    expect(d.expiries.map((e) => [e.document.name, e.daysLeft])).toEqual([
+      ['03_electrical_inspection_certificate.pdf', -26],
+      ['05_boiler_inspection_certificate.md', 170],
+    ]);
+    expect([d.expired, d.expiringSoon]).toEqual([1, 0]);
+    expect(d.matrix[0].cells.every((f) => f === null || f.status !== 'SUPPORTED')).toBe(true);
+    expect(d.formats).toEqual(['CSV', 'MD', 'PDF', 'TXT', 'XLSX']);
+    expect(d.banglaRecords).toBe(1);
+    expect(d.grounded).toBe(100);
+  });
+  it('bands scores at fixed thresholds and never divides by zero', () => {
+    expect(readiness([])).toBe(0);
+    expect([85, 84, 70, 69, 50, 49].map((s) => band(s).label)).toEqual([
+      'Audit-ready',
+      'Nearly ready',
+      'Nearly ready',
+      'Gaps to close',
+      'Gaps to close',
+      'At risk',
+    ]);
+  });
 });

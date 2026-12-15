@@ -13,7 +13,7 @@ ORACLE = ROOT / "datasets" / "evaluations" / "public-demo-transcribed.csv"
 def test_only_evaluated_originals_are_shipped_in_the_demo():
     with ORACLE.open(encoding="utf-8", newline="") as source:
         records = {row["document_filename"] for row in csv.DictReader(source)} - {""}
-    assert len(records) == 4
+    assert len(records) == 8
     shipped = {path for path in (PUBLIC / "demo").rglob("*") if path.is_file()}
     assert shipped == {PUBLIC / "demo" / "evidence" / name for name in records}
     for path in shipped:

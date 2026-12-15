@@ -1,4 +1,5 @@
 [
   {"key":"buyer-a","name":"Demo Buyer A","initials":"A","fictional":true},
-  {"key":"buyer-b","name":"Demo Buyer B","initials":"B","fictional":true}
+  {"key":"buyer-b","name":"Demo Buyer B","initials":"B","fictional":true},
+  {"key":"buyer-c","name":"Demo Buyer C","initials":"C","fictional":true}
 ]

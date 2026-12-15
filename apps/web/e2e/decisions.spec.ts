@@ -7,6 +7,9 @@ const runButton = (p: Page) => p.getByRole('button', { name: /^Run comparison$/i
 const row = (page: Page, title: string) => page.locator('.comparison-row').filter({ hasText: title });
 async function compare(page: Page) {
   const old = (await state(page)).run?.id;
+  // R01–R07 are defined on the original Buyer A + B pair; Buyer C is covered by trial.spec.ts and
+  // dashboard.spec.ts. Selection resets on navigation, so scope every run here.
+  await page.getByRole('checkbox', { name: /Demo Buyer C/ }).uncheck();
   await runButton(page).click();
   await expect(page.getByText('10 requirements checked')).toBeVisible();
   await expect.poll(async () => (await state(page)).run?.id).not.toBe(old);
@@ -25,7 +28,7 @@ async function start(page: Page) {
     .poll(async () => (await state(page)).documents.filter((d) => d.processing_status === 'ready').length, {
       timeout: 45000,
     })
-    .toBe(4);
+    .toBe(8);
   await page.goto('/workspace/compare');
 }
 async function edit(page: Page, training = false) {
@@ -142,7 +145,8 @@ test('R05 changes training, reuse and both scoped reports', async ({ page }) => 
 });
 test('R06 and R07, selection, history, reprocessing and reviewed report', async ({ page, baseURL }) => {
   await start(page);
-  const [a, b] = await page.getByRole('checkbox').all();
+  const [a, b, c] = await page.getByRole('checkbox').all();
+  await c.uncheck();
   await b.uncheck();
   await runButton(page).click();
   await expect(page.getByText('5 requirements checked')).toBeVisible();

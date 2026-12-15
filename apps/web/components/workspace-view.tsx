@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Check,
   ChevronRight,
@@ -15,21 +15,19 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { changed, conditions, savedBuyers } from '@/lib/run';
-import { Comparison, RunSummary } from './comparison';
+import { changed, savedBuyers } from '@/lib/run';
+import { Comparison } from './comparison';
 import { api } from '@/lib/api';
 import type { Evidence, Finding, Requirement } from '@/lib/types';
 import { useWorkspace } from './workspace-context';
+import { useT, type Key } from '@/lib/i18n';
+import { RuleEditor } from './rule-editor';
+import { OverviewScreen } from './screens/overview-screen';
 import { Empty, StatusBadge } from './ui';
 const Inspection = dynamic(() => import('./inspection').then((m) => m.Inspection), { ssr: false });
-const titles: Record<string, string> = {
-  overview: 'Workspace overview',
-  evidence: 'Evidence vault',
-  buyers: 'Buyer requirements',
-  compare: 'Cross-buyer comparison',
-  reviews: 'Human review',
-  reports: 'Evidence reports',
-};
+const fileFormat = (name: string) => name.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? 'FILE';
+const hasBangla = (d: Evidence) => d.pages.some((p) => /[\u0980-\u09FF]/.test(p.text));
+
 export function WorkspaceView({ screen }: { screen: string }) {
   const {
     data,
@@ -42,6 +40,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
     setReference,
     processing,
   } = useWorkspace();
+  const t = useT();
   const [query, setQuery] = useState(''),
     [filter, setFilter] = useState('all'),
     [localBusy, setBusy] = useState(''),
@@ -126,7 +125,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
     <main id="main" className="content">
       <div className="page-heading">
         <div>
-          <h1>{titles[screen]}</h1>
+          <h1>{t(`title.${screen}` as Key)}</h1>
         </div>
         <div className="heading-actions">
           {screen === 'evidence' && canWrite && !data.demo ? (
@@ -149,7 +148,10 @@ export function WorkspaceView({ screen }: { screen: string }) {
                   () =>
                     api('/runs', {
                       method: 'POST',
-                      body: JSON.stringify({ reference_date: reference, buyer_ids: selectedBuyers }),
+                      body: JSON.stringify({
+                        reference_date: reference,
+                        buyer_ids: selectedBuyers,
+                      }),
                     }),
                   'Comparison complete.',
                 )
@@ -169,7 +171,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
       <input
         ref={fileRef}
         type="file"
-        accept=".pdf,.txt"
+        accept=".pdf,.xlsx,.csv,.md,.markdown,.txt"
         hidden
         aria-label="Upload evidence file"
         onChange={(e) => {
@@ -253,71 +255,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
       {screen === 'compare' && run && <Comparison key={run.id} run={run} inspect={inspect} />}
 
       {screen === 'overview' && (
-        <>
-          {run ? (
-            <RunSummary run={run} />
-          ) : (
-            <p>Open the vault to inspect records before your first comparison.</p>
-          )}
-          <div className="overview-columns">
-            <section className="table-panel">
-              <div className="panel-title">
-                <h2>Evidence requiring attention</h2>
-                <Link href="/workspace/reviews">Review queue</Link>
-              </div>
-              {!findings.some((f) => f.status !== 'SUPPORTED') && (
-                <p className="notice">
-                  {run ? 'No open evidence gaps.' : 'Run a comparison to see any gaps.'}
-                </p>
-              )}
-              {findings
-                .filter((f) => f.status !== 'SUPPORTED')
-                .slice(0, 5)
-                .map((f) => (
-                  <button className="list-row" key={f.id} onClick={() => inspect(f)}>
-                    <FileText size={19} />
-                    <span>
-                      <strong>{f.requirement.title}</strong>
-                      <small>{data.buyers.find((b) => b.key === f.requirement.buyer_id)?.name}</small>
-                    </span>
-                    <StatusBadge status={f.status} />
-                    <ChevronRight size={16} />
-                  </button>
-                ))}
-            </section>
-            <section className="table-panel">
-              <div className="panel-title">
-                <h2>Evidence vault</h2>
-                <span className="meta">{data.documents.length} documents</span>
-              </div>
-              {data.documents.slice(-5).map((d) => (
-                <button className="list-row" key={d.id} onClick={() => setSelected({ document: d })}>
-                  <FileText size={19} />
-                  <span>
-                    <strong>
-                      {d.name.split(/(_)/).map((part, i) =>
-                        part === '_' ? (
-                          <span key={i}>
-                            _<wbr />
-                          </span>
-                        ) : (
-                          part
-                        ),
-                      )}
-                    </strong>
-                    <small>
-                      {d.processing_status.replaceAll('_', ' ')} · Version {d.version}
-                    </small>
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
-              ))}
-              <Link className="panel-footer-link" href="/workspace/evidence">
-                Open evidence vault
-              </Link>
-            </section>
-          </div>
-        </>
+        <OverviewScreen inspect={inspect} openDocument={(document) => setSelected({ document })} />
       )}
       {screen === 'evidence' && (
         <>
@@ -359,9 +297,9 @@ export function WorkspaceView({ screen }: { screen: string }) {
               {processing
                 ? 'Extracting native text…'
                 : data.demo
-                  ? 'Sample PDFs only. Select a file to inspect its source.'
+                  ? 'Sample records in PDF, Excel, CSV, Markdown and text. Select one to inspect its source.'
                   : canWrite
-                    ? 'Drop a PDF or UTF-8 text file here · 1 MB maximum'
+                    ? 'Drop a PDF, Excel, CSV, Markdown or text file here · 1 MB maximum'
                     : 'Read-only evidence access'}
             </span>
           </div>
@@ -386,6 +324,12 @@ export function WorkspaceView({ screen }: { screen: string }) {
                   <span>
                     <strong>{d.name}</strong>
                     <small>
+                      <span className="format-chip">{fileFormat(d.name)}</span>
+                      {hasBangla(d) && (
+                        <span className="format-chip bangla" lang="bn">
+                          বাংলা
+                        </span>
+                      )}
                       {d.synthetic ? 'Synthetic record' : 'Uploaded document'} · {(d.size / 1024).toFixed(1)}{' '}
                       KB
                     </small>
@@ -421,7 +365,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
             <Empty title="No matching evidence">
               {data.documents.length
                 ? 'Clear your search or select all processing states.'
-                : 'A workspace writer can upload a PDF or text file.'}
+                : 'A workspace writer can upload PDF, Excel, CSV, Markdown or text files.'}
             </Empty>
           )}
         </>
@@ -436,7 +380,10 @@ export function WorkspaceView({ screen }: { screen: string }) {
                 void action(
                   'buyer',
                   async () => {
-                    await api('/buyers', { method: 'POST', body: JSON.stringify({ name: buyerName }) });
+                    await api('/buyers', {
+                      method: 'POST',
+                      body: JSON.stringify({ name: buyerName }),
+                    });
                     setAdding(false);
                     setBuyerName('');
                   },
@@ -688,189 +635,4 @@ export function WorkspaceView({ screen }: { screen: string }) {
       setBusy('');
     }
   }
-}
-function RuleEditor({
-  rule,
-  onClose,
-  onSave,
-  error,
-}: {
-  error: string;
-  rule: Requirement;
-  onClose: () => void;
-  onSave: (r: Requirement) => Promise<void>;
-}) {
-  const [value, setValue] = useState(rule),
-    [busy, setBusy] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog onClose={onClose} ref={ref} className="rule-editor" aria-labelledby="rule-title">
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setBusy(true);
-          await onSave(value);
-          setBusy(false);
-        }}
-      >
-        <div className="panel-title">
-          <h2 id="rule-title">{rule.id === 'new' ? 'Add requirement' : 'Edit requirement'}</h2>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Close rule editor"
-            onClick={() => ref.current?.close()}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div className="rule-fields">
-          {rule.id !== 'new' && (
-            <div className="notice">
-              <div>
-                <strong>Original clause · Current version {rule.version}</strong>
-                <p>{rule.original_text ?? rule.text}</p>
-                <small>{rule.original_source ?? rule.source_reference}</small>
-              </div>
-            </div>
-          )}
-          <label>
-            Requirement title
-            <input
-              required
-              maxLength={200}
-              value={value.title}
-              onChange={(e) => setValue({ ...value, title: e.target.value })}
-            />
-          </label>
-          <label>
-            Requirement text
-            <textarea
-              required
-              value={value.text}
-              onChange={(e) => setValue({ ...value, text: e.target.value })}
-            />
-          </label>
-          <div className="form-grid">
-            {' '}
-            <label>
-              Evidence type
-              <input
-                required
-                value={value.evidence_type}
-                onChange={(e) => setValue({ ...value, evidence_type: e.target.value.replaceAll(' ', '_') })}
-              />
-            </label>
-            <label>
-              Date window (months)
-              <input
-                type="number"
-                min={1}
-                max={120}
-                value={value.months || ''}
-                onChange={(e) =>
-                  setValue({ ...value, months: e.target.value ? Number(e.target.value) : null })
-                }
-              />
-            </label>
-            <label>
-              Date window (days)
-              <input
-                type="number"
-                min={1}
-                max={3650}
-                value={value.days || ''}
-                onChange={(e) => setValue({ ...value, days: e.target.value ? Number(e.target.value) : null })}
-              />
-            </label>
-            <label>
-              Period start
-              <input
-                type="date"
-                value={value.period_start || ''}
-                onChange={(e) => setValue({ ...value, period_start: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Period end
-              <input
-                type="date"
-                value={value.period_end || ''}
-                onChange={(e) => setValue({ ...value, period_end: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Scope
-              <input
-                required
-                value={value.scope}
-                onChange={(e) => setValue({ ...value, scope: e.target.value })}
-              />
-            </label>
-            <label>
-              Minimum frequency
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={value.minimum_frequency ?? ''}
-                onChange={(e) =>
-                  setValue({ ...value, minimum_frequency: e.target.value ? Number(e.target.value) : null })
-                }
-              />
-            </label>
-            <label>
-              Numeric threshold
-              <input
-                type="number"
-                step="any"
-                value={value.minimum_value ?? ''}
-                onChange={(e) =>
-                  setValue({ ...value, minimum_value: e.target.value ? Number(e.target.value) : null })
-                }
-              />
-            </label>
-            <label>
-              Required signatures
-              <input
-                defaultValue={value.signatures.join(', ')}
-                onChange={(e) =>
-                  setValue({
-                    ...value,
-                    signatures: e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </label>
-          </div>
-          <label>
-            Checklist source
-            <input
-              required
-              value={value.source_reference}
-              onChange={(e) => setValue({ ...value, source_reference: e.target.value })}
-            />
-          </label>
-        </div>
-        <div className="condition-preview" aria-live="polite">
-          <strong>Executable conditions</strong>
-          <p>{conditions(value)}</p>
-        </div>
-        <label className="buyer-choice">
-          <input type="checkbox" name="confirmed" key={JSON.stringify(value)} required />I reviewed the
-          wording against these conditions.
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {busy ? 'Saving…' : 'Save requirement'}
-        </button>
-      </form>
-    </dialog>
-  );
 }

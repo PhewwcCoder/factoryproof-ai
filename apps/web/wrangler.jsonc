@@ -17,7 +17,8 @@
       "/*",
       "!/_next/static/*",
       "!/*/_next/static/*",
-      "!/demo/*"
+      "!/demo/*",
+      "!/files/*"
     ]
   }
 }

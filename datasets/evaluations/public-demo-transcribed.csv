@@ -9,3 +9,10 @@ A-COMMITTEE-01,SUPPORTED,04_safety_committee_minutes.pdf,1,November 5 is within 
 B-COMMITTEE-01,INSUFFICIENT,04_safety_committee_minutes.pdf,1,Worker representative signature is explicitly NOT PROVIDED
 A-WAGE-01,MISSING,,,No wage document exists in the supplied evidence set
 B-WAGE-01,MISSING,,,No wage document exists in the supplied evidence set
+C-FIRE-01,SUPPORTED,01_fire_drill_log.pdf,1,April 26 is inside twelve calendar months and safety officer sign-off is present
+C-ELEC-01,INSUFFICIENT,03_electrical_inspection_certificate.pdf,1,Certificate expired November 30 before assessment
+C-BOILER-01,SUPPORTED,05_boiler_inspection_certificate.md,1,Markdown certificate is valid until 2027-06-14 with inspector sign-off
+C-OT-01,SUPPORTED,06_overtime_register.xlsx,1,Excel register covers 2026-09-01 through 2026-11-30 with management signature
+C-PPE-01,INSUFFICIENT,07_ppe_distribution_record.csv,1,CSV record shows 64 workers issued PPE but at least 80 are required
+C-FIRSTAID-01,SUPPORTED,08_first_aid_inspection_bn.txt,1,Bangla date 10/12/2026 is 16 days before assessment and safety officer signature is present
+C-FIRECERT-01,MISSING,,,No fire licence exists in the supplied evidence set

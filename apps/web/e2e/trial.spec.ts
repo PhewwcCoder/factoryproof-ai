@@ -16,7 +16,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await expect(
     page.getByText('Synthetic Demonstration — Not an Official Compliance Assessment', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('.evidence-row')).toHaveCount(4);
+  await expect(page.locator('.evidence-row')).toHaveCount(8);
   await expect
     .poll(
       async () => {
@@ -27,7 +27,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
       },
       { timeout: 45000 },
     )
-    .toBe(4);
+    .toBe(8);
   await page.reload();
   await page
     .getByRole('button', { name: /01_fire_drill_log.pdf/ })
@@ -46,10 +46,10 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await page.screenshot({ path: 'test-results/pdf-preview.png', fullPage: true });
   await page.getByRole('button', { name: 'Close evidence inspection' }).click();
   await page.getByRole('link', { name: 'Cross-buyer comparison', exact: true }).click();
-  await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await expect(page.getByRole('checkbox')).toHaveCount(3);
   for (const checkbox of await page.getByRole('checkbox').all()) await expect(checkbox).toBeChecked();
   await page.getByRole('button', { name: 'Run comparison' }).click();
-  await expect(page.getByText('10 requirements checked')).toBeVisible();
+  await expect(page.getByText('17 requirements checked')).toBeVisible();
   const workspace = await (await page.request.get('/api/workspace')).json();
   const golden = readFileSync(
     resolve(import.meta.dirname, '../../../datasets/evaluations/public-demo-transcribed.csv'),
@@ -69,7 +69,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await page.screenshot({ path: 'test-results/comparison-desktop.png', fullPage: true });
   const fire = page.locator('.comparison-row').filter({ hasText: 'Fire drill record' });
   await expect(fire.getByText('Insufficient', { exact: true })).toBeVisible();
-  await expect(fire.getByText('Supported', { exact: true })).toBeVisible();
+  await expect(fire.getByText('Supported', { exact: true })).toHaveCount(2);
   await fire.locator('.finding-button').first().click();
   await expect(
     page.getByRole('dialog').getByText('2026-04-26 is outside the 6-month window (from 2026-06-26).'),
@@ -103,7 +103,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await expect(page).toHaveURL(/workspace\/evidence/);
   const reset = await (await page.request.get('/api/workspace')).json();
   expect(reset.run).toBeNull();
-  expect(reset.documents).toHaveLength(4);
+  expect(reset.documents).toHaveLength(8);
   expect(reset.documents.some((d: { id: string }) => d.id === workspace.documents[0].id)).toBe(false);
   expect(
     (
@@ -119,6 +119,11 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await page.screenshot({ path: 'test-results/workspace-mobile.png', fullPage: true });
   await page.goto('/docs');
   await expect(page.getByRole('heading', { name: 'What actually runs' })).toBeVisible();
+  await page.goto('/architecture');
+  await expect(page.getByRole('heading', { name: 'FP-Extract: the fine-tuned model' })).toBeVisible();
+  const pdfFile = await page.request.get('/files/factoryproof-ai-architecture.pdf');
+  expect(pdfFile.status()).toBe(200);
+  expect((await pdfFile.body()).subarray(0, 5).toString()).toBe('%PDF-');
   await outsider.close();
   expect(errors).toEqual([]);
 });

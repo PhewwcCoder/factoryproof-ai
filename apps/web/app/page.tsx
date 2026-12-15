@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, FileText } from 'lucide-react';
 import { Brand, StatusBadge } from '@/components/ui';
 import { DemoButton } from '@/components/demo-button';
+import { LangToggle, T } from '@/lib/i18n';
 export default function Home() {
   return (
     <>
@@ -9,9 +10,15 @@ export default function Home() {
         <div className="wrap">
           <Brand />
           <nav aria-label="Main navigation">
-            <Link href="/docs">Documentation</Link>
+            <Link href="/architecture">
+              <T k="nav.architecture" />
+            </Link>
+            <Link href="/docs">
+              <T k="nav.docs" />
+            </Link>
+            <LangToggle />
             <Link href="/login">
-              Sign in <ArrowUpRight size={16} />
+              <T k="nav.signin" /> <ArrowUpRight size={16} />
             </Link>
           </nav>
         </div>
@@ -19,18 +26,28 @@ export default function Home() {
       <main id="main">
         <section className="landing-hero wrap" data-enter>
           <div className="intro">
-            <span className="eyebrow">Factory evidence review</span>
+            <span className="eyebrow">
+              <T k="hero.eyebrow" />
+            </span>
             <h1>
-              One fire drill.
+              <T k="hero.line1" />
               <br />
-              <em>Two buyer decisions.</em>
+              <em>
+                <T k="hero.line2" />
+              </em>
             </h1>
             <p>
-              Compare factory records against each buyer’s rules. Open the exact passage behind a finding and
-              see what your team still needs to collect.
+              <T k="hero.lead" />
             </p>
-            <DemoButton />
-            <small>4 synthetic PDFs · 2 fictional buyers · No account needed</small>
+            <DemoButton>
+              <T k="hero.cta" />
+            </DemoButton>
+            <small>
+              <T k="hero.caption" />
+            </small>
+            <small className="lang-note">
+              বাংলা · English — <T k="hero.formats" />
+            </small>
           </div>
           <article className="sample" aria-label="Synthetic example of two drill windows">
             <header>

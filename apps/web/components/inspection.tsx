@@ -30,6 +30,8 @@ export function Inspection({
     [citation, setCitation] = useState(focusCheck?.citation),
     [selectedPage, setPage] = useState<number>();
   const [unavailable, setUnavailable] = useState(false);
+  // Workbooks download rather than render inline; their sheets are shown as extracted pages.
+  const sheet = /\.xlsx$/i.test(document?.name ?? '');
   async function previewOriginal() {
     if (!document) return;
     try {
@@ -95,9 +97,11 @@ export function Inspection({
                 <button className={!preview ? 'selected' : ''} onClick={() => setPreview(false)}>
                   Source passages
                 </button>
-                <button className={preview ? 'selected' : ''} onClick={previewOriginal}>
-                  Original preview
-                </button>
+                {!sheet && (
+                  <button className={preview ? 'selected' : ''} onClick={previewOriginal}>
+                    Original preview
+                  </button>
+                )}
               </div>
               {unavailable && (
                 <p className="error" role="alert">
@@ -115,14 +119,14 @@ export function Inspection({
                   <span className="paper-label">
                     {document.synthetic ? 'Synthetic demonstration document' : 'Uploaded evidence'}
                   </span>
-                  <h3>{document.name.replace('.pdf', '')}</h3>
+                  <h3>{document.name.replace(/\.[a-z0-9]+$/i, '')}</h3>
                   {document.pages.length > 1 && (
                     <label>
-                      Source page
+                      {sheet ? 'Source sheet' : 'Source page'}
                       <select value={sourcePage} onChange={(e) => setPage(Number(e.target.value))}>
                         {document.pages.map((p) => (
                           <option key={p.page} value={p.page}>
-                            Page {p.page}
+                            {sheet ? 'Sheet' : 'Page'} {p.page}
                           </option>
                         ))}
                       </select>
@@ -130,7 +134,9 @@ export function Inspection({
                   )}
                   {page && (
                     <>
-                      <span className="meta">Page {page.page}</span>
+                      <span className="meta">
+                        {sheet ? 'Sheet' : 'Page'} {page.page}
+                      </span>
                       <div style={{ whiteSpace: 'pre-wrap' }}>
                         {citation && at >= 0 ? (
                           <>

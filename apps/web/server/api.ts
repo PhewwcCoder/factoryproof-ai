@@ -3,7 +3,6 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import rules from '../../../datasets/public-demo/requirements/requirements.json';
 import {
   allowed,
   audit,
@@ -20,6 +19,8 @@ import {
 } from './store';
 import { saveOriginal, readOriginal, MAX_UPLOAD } from './documents';
 import { requirementSchema, runSchema } from './domain';
+import { demoBuyers, demoFiles, demoRules } from './demo';
+import { acceptedExtensions, formatFor } from './parsers/formats';
 import type { Buyer, Evidence, Requirement, Workspace } from '../lib/types';
 
 import { evaluate } from './comparison';
@@ -97,12 +98,6 @@ async function issue(c: Context<Bindings>, tenant: string, role: string, user: s
     maxAge: 86400,
   });
 }
-const files = [
-  '01_fire_drill_log.pdf',
-  '02_safety_training_record.pdf',
-  '03_electrical_inspection_certificate.pdf',
-  '04_safety_committee_minutes.pdf',
-];
 api.post('/auth/demo', async (c) => {
   if (!(await allowed(c.env, 'demo:' + (await hash(c.req.header('cf-connecting-ip') || 'local')), 10, 3600)))
     fail(429, 'Demo creation limit reached. Please try again later.');
@@ -117,13 +112,9 @@ async function createDemo(c: Parameters<typeof issue>[0]) {
   await c.env.DB.prepare('INSERT INTO tenants(id,name,demo,expires_at) VALUES(?,?,1,?)')
     .bind(tenant, 'Demo Threadworks Ltd.', Math.floor(Date.now() / 1000) + 86400)
     .run();
-  for (const [key, name, initials] of [
-    ['buyer-a', 'Demo Buyer A', 'A'],
-    ['buyer-b', 'Demo Buyer B', 'B'],
-  ])
-    await put(c.env, tenant, key, 'buyer', { key, name, initials, fictional: true });
-  for (const rule of rules) await put(c.env, tenant, rule.id, 'requirement', rule);
-  for (const name of files) {
+  for (const buyer of demoBuyers) await put(c.env, tenant, buyer.key, 'buyer', buyer);
+  for (const rule of demoRules) await put(c.env, tenant, rule.id, 'requirement', rule);
+  for (const name of demoFiles) {
     const response = await c.env.ASSETS.fetch(new Request(new URL('/demo/evidence/' + name, c.req.url)));
     if (!response.ok) throw new Error('Synthetic asset missing');
     const content = await response.arrayBuffer(),
@@ -274,11 +265,12 @@ api.post('/documents', async (c) => {
   if ((await list(c.env, s.tenant_id, 'document')).length >= 100) fail(400, 'Maximum 100 documents.');
   const body = await c.req.parseBody(),
     file = body.file;
-  if (!(file instanceof File) || !file.size || file.size > MAX_UPLOAD || !/\.(pdf|txt)$/i.test(file.name))
-    fail(400, 'Choose a PDF or UTF-8 text document up to 1 MB.');
+  if (!(file instanceof File) || !file.size || file.size > MAX_UPLOAD || !formatFor(file.name))
+    fail(400, `Choose a ${acceptedExtensions.join(', ')} file up to 1 MB.`);
   const bytes = await file.arrayBuffer();
-  if (/\.pdf$/i.test(file.name) && new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-')
-    fail(400, 'Invalid PDF header.');
+  const head = new Uint8Array(bytes.slice(0, 5));
+  if (/\.pdf$/i.test(file.name) && new TextDecoder().decode(head) !== '%PDF-') fail(400, 'Invalid PDF header.');
+  if (/\.xlsx$/i.test(file.name) && !(head[0] === 0x50 && head[1] === 0x4b)) fail(400, 'Invalid Excel workbook.');
   const id = uid();
   await saveOriginal(c.env, s.tenant_id, id, bytes);
   await put(c.env, s.tenant_id, id, 'document', {
@@ -302,12 +294,13 @@ api.get('/documents/:id/file', async (c) => {
   if (!doc) fail(404, 'Document not found.');
   const object = await readOriginal(c.env, s.tenant_id, doc.id);
   if (!object) fail(404, 'Source file not found.');
+  const pdf = /\.pdf$/i.test(doc.name),
+    workbook = /\.xlsx$/i.test(doc.name);
   return new Response(object, {
     headers: {
-      'Content-Type': doc.name.toLowerCase().endsWith('.pdf')
-        ? 'application/pdf'
-        : 'text/plain; charset=utf-8',
-      'Content-Disposition': `inline; filename="${doc.name.replace(/[^a-zA-Z0-9_.-]/g, '_')}"`,
+      // Text-like formats are served as plain text so the browser never renders uploaded markup.
+      'Content-Type': pdf ? 'application/pdf' : workbook ? formatFor(doc.name)!.mime : 'text/plain; charset=utf-8',
+      'Content-Disposition': `${workbook ? 'attachment' : 'inline'}; filename="${doc.name.replace(/[^a-zA-Z0-9_.-]/g, '_')}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "frame-ancestors 'self'",

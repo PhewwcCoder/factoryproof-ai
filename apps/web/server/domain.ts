@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Citation, Evidence, Finding, Requirement, Status } from '../lib/types';
+import type { Evidence, Finding, Requirement, Status } from '../lib/types';
 
 const date = z
   .string()
@@ -218,105 +218,6 @@ export function verify(
   return { status, checks };
 }
 
-const titles: Record<string, string> = {
-  'Fire Drill Exercise Log': 'fire_drill',
-  'Safety Training Record': 'safety_training',
-  'Electrical Inspection': 'electrical_inspection',
-  'Safety Committee Minutes': 'worker_committee',
-};
-const labels: Record<string, string> = {
-  'Exercise date': 'event_date',
-  'Training date': 'event_date',
-  'Inspection date': 'event_date',
-  'Meeting date': 'event_date',
-  'Valid until': 'expiry_date',
-  'Factory code': 'factory_id',
-  'Facility / unit': 'scope',
-  'Attendance count': 'value',
-};
-const signatures: Record<string, string> = {
-  'Safety officer sign-off': 'safety_officer',
-  'Trainer sign-off': 'trainer',
-  'Inspector sign-off': 'inspector',
-  'Management signature': 'management_chair',
-  'Worker representative signature': 'worker_representative',
-};
-export function parsePages(
-  pages: Evidence['pages'],
-): Pick<
-  Evidence,
-  'facts' | 'citations' | 'conflicts' | 'processing_status' | 'message' | 'extraction_method' | 'pages'
-> {
-  const facts: Evidence['facts'] = {},
-    citations: Record<string, Citation> = {},
-    conflicts = new Set<string>();
-  const save = (field: string, value: string | number | string[], quote: string, page: number) => {
-    if (field in facts && JSON.stringify(facts[field]) !== JSON.stringify(value)) conflicts.add(field);
-    else {
-      facts[field] = value;
-      citations[field] = { field, quote, page };
-    }
-  };
-  for (const page of pages) {
-    const lines = page.text.split('\n');
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i].trim(),
-        raw = lines[i + 1]?.trim();
-      if (Object.hasOwn(titles, line)) save('evidence_type', titles[line], line, page.page);
-      if (Object.hasOwn(labels, line) && raw) {
-        const field = labels[line],
-          value = field === 'value' ? Number(raw.match(/^\d+\b/)?.[0]) : raw;
-        if (typeof value !== 'number' || Number.isFinite(value))
-          save(field, value, lines[i] + '\n' + lines[i + 1], page.page);
-      }
-      if (Object.hasOwn(signatures, line) && raw) {
-        const sig = signatures[line],
-          key = 'signature:' + sig;
-        save(key, raw, lines[i] + '\n' + lines[i + 1], page.page);
-        if (/^Present\b/.test(raw)) {
-          const list = Array.isArray(facts.signatures) ? facts.signatures : [];
-          facts.signatures = [...new Set([...list, sig])];
-        }
-      }
-      const m = line.match(/^([A-Za-z_ ]+):\s*(.+)$/);
-      if (m) {
-        const key = m[1].trim().toLowerCase().replaceAll(' ', '_'),
-          v = m[2].trim();
-        if (
-          [
-            'evidence_type',
-            'event_date',
-            'expiry_date',
-            'scope',
-            'signatures',
-            'frequency',
-            'value',
-            'period_start',
-            'period_end',
-            'factory_id',
-          ].includes(key) &&
-          !['unknown', 'missing', 'none', 'not recorded'].includes(v.toLowerCase())
-        ) {
-          const value =
-            key === 'signatures'
-              ? v.split(',').map((s) => s.trim().toLowerCase())
-              : ['frequency', 'value'].includes(key)
-                ? Number(v)
-                : v;
-          if (typeof value !== 'number' || Number.isFinite(value)) save(key, value, line, page.page);
-        }
-      }
-    }
-  }
-  return {
-    facts,
-    citations,
-    conflicts: [...conflicts],
-    pages,
-    processing_status: facts.evidence_type ? 'ready' : 'needs_review',
-    extraction_method: 'Real native PDF text + deterministic field extraction (no fixtures, no hosted LLM)',
-    message: facts.evidence_type
-      ? undefined
-      : 'No supported structured document type found. Scanned PDFs require OCR; inspect the original and request reviewed extraction.',
-  };
-}
+
+// Field extraction lives with the format parsers; re-exported for existing callers.
+export { parsePages } from './parsers/fields';
