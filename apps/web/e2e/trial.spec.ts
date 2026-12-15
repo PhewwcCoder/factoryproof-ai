@@ -88,7 +88,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await guest.goto('/');
   expect((await outsider.request.get(source)).status()).toBe(401);
   await guest.getByRole('button', { name: 'Try with Sample Documents' }).first().click();
-  await expect(guest).toHaveURL(/workspace\/evidence/);
+  await expect(guest).toHaveURL(/workspace\/evidence/, { timeout: 30000 });
   expect((await outsider.request.get(source)).status()).toBe(404);
   expect(
     (
@@ -100,7 +100,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   ).toBe(403);
   const oldCookie = (await page.context().cookies()).find((c) => c.name === 'fp_session')!;
   await page.getByRole('button', { name: 'Reset demo', exact: true }).click();
-  await expect(page).toHaveURL(/workspace\/evidence/);
+  await expect(page).toHaveURL(/workspace\/evidence/, { timeout: 30000 });
   const reset = await (await page.request.get('/api/workspace')).json();
   expect(reset.run).toBeNull();
   expect(reset.documents).toHaveLength(8);

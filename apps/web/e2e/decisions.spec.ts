@@ -74,9 +74,7 @@ async function reports(page: Page, id: string) {
 }
 test('R01 to R02 preserves the earlier finding and updates the full decision trail', async ({ page }) => {
   await start(page);
-  await runButton(page).click();
-  await expect(page.getByText('10 requirements checked')).toBeVisible();
-  const old = (await state(page)).run!;
+  const old = await compare(page);
   const collect = page.getByRole('button', { name: /What to collect/ });
   await collect.click();
   await expect(page.getByText('4 requests · 6 affected checks')).toBeVisible();
@@ -96,6 +94,7 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Buyer results' }).click();
   await edit(page);
+  await page.getByRole('checkbox', { name: /Demo Buyer C/ }).uncheck();
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await expect(row(page, 'Fire drill record')).toContainText('2026-06-26');
   await expect(page.getByText(old.id, { exact: false })).toBeVisible();
