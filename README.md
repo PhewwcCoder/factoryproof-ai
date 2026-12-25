@@ -10,7 +10,7 @@ FactoryProof helps garment factories check Bangla and English records against bu
 
 ## Try the sample workspace
 
-Choose **Try with Sample Documents** on the homepage. To start the app on your computer, follow [Run locally](#run-locally). Each demo session starts with eight files, three buyer checklists and a fixed assessment date of **26 December 2026**. Use **Reset demo** to restore the sample.
+Open [FactoryProof AI](https://factoryproof-ai.aryan-sharar.workers.dev) and choose **Try with Sample Documents**. To start the app on your computer, follow [Run locally](#run-locally). Each demo session starts with eight files, three buyer checklists and a fixed assessment date of **26 December 2026**. Use **Reset demo** to restore the sample.
 
 ### 1. Find a factory record
 
@@ -140,6 +140,10 @@ npm start
 Open [localhost on port 3000](http://127.0.0.1:3000). For development, use `npm run dev` in `apps/web`. Local Workers, D1, Queues and the rule comparison work without a model key or billing activation. AI features can use Workers AI through your Cloudflare login and count toward its daily allowance. An optional provider key changes the preferred model and keeps Workers AI as a fallback.
 
 The free configuration uses D1 for originals to avoid R2 billing activation. See [deployment](docs/deployment.md), [security](docs/security.md), the [design system](docs/design/DESIGN_SYSTEM.md) and the app’s [public documentation](http://127.0.0.1:3000/docs).
+
+## Deploy from GitHub
+
+The [GitHub workflow](.github/workflows/ci.yml) checks pushes and pull requests. Once [Cloudflare credentials are configured](docs/deployment.md#github-actions), a passing push to `main` also applies pending D1 migrations, deploys the Worker and checks its [health endpoint](https://factoryproof-ai.aryan-sharar.workers.dev/api/health). Confirm the **deploy** job succeeded before treating a change as live.
 
 ## Verify the results
 

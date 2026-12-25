@@ -1,16 +1,26 @@
 # Cloudflare Workers Free deployment
 
-The user's final free-only constraint overrides the earlier R2 preference. No R2 subscription, paid Workers upgrade, or paid model calls are configured. `apps/web/wrangler.jsonc` declares D1, Queues, Workers AI, static assets and hourly cleanup.
+[FactoryProof AI](https://factoryproof-ai.aryan-sharar.workers.dev) runs on Workers Free. The default deployment uses D1, Queues, Workers AI, static assets and hourly cleanup as configured in `apps/web/wrangler.jsonc`.
 
-Resources: D1 `factoryproof-mvp` (`bcc3c340-534e-4fb8-9958-93ddf3c615a7`), Queue `factoryproof-extraction`, Worker `factoryproof-ai`.
+The Worker `factoryproof-ai` uses D1 `factoryproof-mvp` and Queue `factoryproof-extraction`.
+
+## GitHub Actions
+
+1. In [Actions variables](https://github.com/PhewwcCoder/factoryproof-ai/settings/variables/actions), set the repository variable `CLOUDFLARE_ACCOUNT_ID` to the account that owns the Worker. This is separate from the D1 database ID.
+2. Create a dedicated [Cloudflare deployment token](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) scoped to this account. Grant edit access for Workers Scripts, D1 migrations and Queues. Store the token directly in [GitHub Actions secrets](https://github.com/PhewwcCoder/factoryproof-ai/settings/secrets/actions/new) as `CLOUDFLARE_API_TOKEN`. Never commit a token or copy a local Wrangler login into GitHub.
+3. Open [Verify and deploy FactoryProof](https://github.com/PhewwcCoder/factoryproof-ai/actions/workflows/ci.yml) and select **Run workflow** on `main` after setting the secret. Saving a secret alone does not trigger a run.
+
+The [workflow](../.github/workflows/ci.yml) verifies pushes and pull requests. Only the current tip of `main` can deploy after verification. Production jobs run one at a time. Missing credentials produce a warning in the verification summary and skip deployment. To confirm a release, check that the **deploy** job succeeded, then open the [live health check](https://factoryproof-ai.aryan-sharar.workers.dev/api/health) and try the sample workspace.
+
+## Manual release
 
 ```sh
 cd apps/web
 npm ci
 npx wrangler whoami
-npm run db:remote
 npm run build
-npm run deploy
+npm run db:remote
+npm run deploy -- --skip-build
 ```
 
 `npm run db:remote` must finish before `npm run deploy`: migration `0003_knowledge_index.sql` adds the tables that Ask records needs. Documents processed before the upgrade have no vectors until they are reprocessed. Keyword search covers them.
@@ -29,7 +39,7 @@ For local use, put `OPENAI_API_KEY=...` in `apps/web/.dev.vars`, which Git ignor
 
 For another account, sign in using `wrangler login`, create a D1 database and queue, and update the database ID. Do not modify unrelated resources. Local migrations and preview both use `.wrangler/state`; the start script sets this explicitly.
 
-The demo requires no application secrets. CI deployment needs `CLOUDFLARE_ACCOUNT_ID` and a scoped `CLOUDFLARE_API_TOKEN` in GitHub secrets. The supplied CI validates source and builds; it does not automatically deploy. Never commit credentials.
+The demo requires no application secrets. GitHub deployment credentials are separate from the optional model key and private account passwords.
 
 Private accounts: from `apps/web`, set `FACTORYPROOF_PASSWORD` locally and run `node scripts/provision-user.mjs email tenant-name role`. This provisions locally by default; append `--remote` for production. The password is salted/hashed, never printed, and temporary SQL is removed.
 

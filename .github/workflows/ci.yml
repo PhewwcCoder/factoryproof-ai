@@ -1,13 +1,19 @@
-name: Verify FactoryProof
-on: [push, pull_request]
+name: Verify and deploy FactoryProof
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.cloud.outputs.ready }}
     defaults:
       run:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -18,3 +24,57 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Check deployment configuration
+        id: cloud
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -z "$ACCOUNT_ID" || -z "$API_TOKEN" ]]; then
+            echo "::warning::Deployment skipped. Set the CLOUDFLARE_ACCOUNT_ID variable and CLOUDFLARE_API_TOKEN secret."
+            echo "Cloudflare deployment skipped because credentials are missing. See docs/deployment.md." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.verify.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: factoryproof-production
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: Confirm this commit is still the tip of main
+        run: |
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "::error::A newer commit is on main. Refusing to deploy an older build."
+            exit 1
+          fi
+      - name: Apply D1 migrations and deploy the Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          npm run db:remote
+          npm run deploy -- --skip-build --message "FactoryProof main $GITHUB_SHA"
+      - name: Check the public Worker
+        run: |
+          curl --fail --silent --show-error --retry 4 --retry-all-errors --max-time 20 \
+            https://factoryproof-ai.aryan-sharar.workers.dev/api/health |
+            jq -e '.status == "ok" and .runtime == "cloudflare-workers"'
