@@ -1,5 +1,7 @@
 import { collect } from '../lib/collection';
-import { reportFor } from '../server/report';
+import { reportData } from '../lib/report';
+import { reportPdf } from '../lib/report-pdf';
+import { PDFDocument } from 'pdf-lib';
 import { evaluate } from '../server/comparison';
 import { summary, changed, decisive } from '../lib/run';
 import type { Workspace } from '../lib/types';
@@ -235,15 +237,37 @@ it('distinguishes unknown events, sign-off roles, duplicates and conflicts', () 
   minutes.status = 'NEEDS_REVIEW';
   expect(collect({ ...run, findings: [minutes] })[0].action).toBe('Check a conflict');
 });
-it.each([true, false])('limits preparation report collection to one buyer, reviewed=%s', (final) => {
-  const run = sampleRun();
-  const onlyA = run.findings.filter((f) => f.requirement.buyer_id === 'buyer-a');
-  const report = reportFor(run, onlyA, final, true, 'https://example.invalid');
-  const list = report.split('## What to collect')[1].split('\n\n## ')[0];
-  expect(list).toContain('A-WAGE-01');
-  expect(list).toContain('A-ELEC-01');
-  expect(list).toContain('A-FIRE-01');
-  expect(report).not.toMatch(/B-WAGE-01|B-FIRE-01|worker representative|Buyer b ·/);
+describe('preparation report', () => {
+  const options = { factory: 'Demo Threadworks Ltd.', demo: true };
+  it.each([true, false])('covers one buyer only, reviewed=%s', (reviewed) => {
+    const run = sampleRun();
+    if (reviewed)
+      for (const f of run.findings) f.review = { decision: 'approved', note: 'Checked.', reviewer: 'R', at: date };
+    const report = reportData(run, [...documents.values()], { ...options, buyer: 'buyer-a' });
+    expect(report.reviewed).toBe(reviewed);
+    expect(report.lack.map((l) => l.id).sort()).toEqual(['A-ELEC-01', 'A-FIRE-01', 'A-WAGE-01']);
+    expect(report.have.map((l) => l.id).sort()).toEqual(['A-COMMITTEE-01', 'A-TRAIN-01']);
+    expect(report.todo).toHaveLength(3);
+    expect(JSON.stringify(report)).not.toMatch(/B-WAGE-01|B-FIRE-01|worker representative/);
+  });
+  it('says how long a record stays good, and only for the revision that was checked', () => {
+    const run = sampleRun(),
+      docs = [...documents.values()],
+      until = (list: typeof docs, id: string) =>
+        reportData(run, list, options).have.find((l) => l.id === id)?.until ?? null;
+    expect(until(docs, 'B-FIRE-01')).toBe('2027-04-26');
+    expect(until(docs, 'A-COMMITTEE-01')).toBe('2027-02-03');
+    expect(until(docs.map((d) => ({ ...d, revision: 'newer' })), 'B-FIRE-01')).toBe(null);
+  });
+  it('makes a readable PDF with the gaps, the steps and the sources', async () => {
+    const report = reportData(sampleRun(), [...documents.values()], { ...options, buyer: 'buyer-a' });
+    const file = await reportPdf(report);
+    expect((await PDFDocument.load(file)).getSubject()).toBe('Saved run ' + report.run);
+    const text = (await extract(file, 'report.pdf')).pages.map((p) => p.text).join(' ').replace(/\s+/g, ' ');
+    for (const part of ['What you lack (3)', 'What you have (2)', 'What to do (3)', 'Sample data', 'Draft', '2026-12-26', 'A-WAGE-01', 'outside the 6-month window'])
+      expect(text).toContain(part);
+    expect(text).not.toMatch(/Synthetic|not supplied|compliance|waiting for/i);
+  });
 });
 it('orders evidence consistently across independent database insertion orders', () => {
   const run = sampleRun();

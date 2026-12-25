@@ -1,15 +1,15 @@
 'use client';
 import Link from 'next/link';
+import { WorkspaceLink } from './workspace-link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpen,
   Building2,
   ClipboardCheck,
-  FileStack,
   GitCompareArrows,
-  LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircleQuestion,
   ReceiptText,
   Users,
 } from 'lucide-react';
@@ -18,11 +18,13 @@ import { Brand } from './ui';
 import { useWorkspace } from './workspace-context';
 import { api } from '@/lib/api';
 import { LangToggle, useT } from '@/lib/i18n';
+// The assistant is one destination with three tools; its tabs are links to the other two.
+const assistant = ['/workspace/ask', '/workspace/request', '/workspace/conflicts'];
 const routes = [
-  { href: '/workspace', name: 'nav.overview', icon: LayoutDashboard },
-  { href: '/workspace/evidence', name: 'nav.evidence', icon: FileStack },
+  { href: '/workspace', name: 'nav.overview', icon: Building2 },
   { href: '/workspace/buyers', name: 'nav.buyers', icon: Users },
   { href: '/workspace/compare', name: 'nav.compare', icon: GitCompareArrows },
+  { href: '/workspace/ask', name: 'nav.ask', icon: MessageCircleQuestion },
   { href: '/workspace/reviews', name: 'nav.reviews', icon: ClipboardCheck },
   { href: '/workspace/reports', name: 'nav.reports', icon: ReceiptText },
 ] as const;
@@ -49,15 +51,19 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         <div className="mast">
           <div className="wrap">
             <Brand />
-            <span className="site">
-              <Building2 size={16} />
-              {data.name}
-            </span>
-            <span className="demo-tag">
-              {data.demo
-                ? 'Synthetic Demonstration — Not an Official Compliance Assessment'
-                : 'Private workspace'}
-            </span>
+            {!data.demo && (
+              <>
+                <span className="site">
+                  <Building2 size={16} />
+                  {data.name}
+                </span>
+                <span className="demo-tag">Private workspace</span>
+              </>
+            )}
+            <div className="workspace-language">
+              <span>{t('lang.caption')}</span>
+              <LangToggle />
+            </div>
             <button
               ref={toggle}
               className="icon-button mobile-menu"
@@ -74,20 +80,23 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           <div className="wrap">
             <nav aria-label="Workspace">
               {routes.map(({ href, name, icon: Icon }) => (
-                <Link
+                <WorkspaceLink
                   key={href}
                   href={href}
                   onClick={() => setMenu(false)}
-                  aria-current={path === href ? 'page' : undefined}
+                  aria-current={
+                    path === href ||
+                    (href === '/workspace' && ['/workspace/evidence', '/workspace/overview'].includes(path)) ||
+                    (assistant.includes(href) && assistant.includes(path)) ? 'page' : undefined
+                  }
                 >
                   <Icon size={17} />
                   {t(name)}
                   {href.endsWith('reviews') && pending > 0 && <small>{pending}</small>}
-                </Link>
+                </WorkspaceLink>
               ))}
             </nav>
             <div className="utilities">
-              <LangToggle />
               {data.demo && (
                 <button
                   disabled={!!busy || resetting}
@@ -142,12 +151,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       ) : (
         children
       )}
-      <footer className="wrap workspace-footer">
-        <span>
-          {data.user} · {data.role.replaceAll('_', ' ')}
-        </span>
-        <span>Evidence preparation only · Human review required</span>
-      </footer>
     </div>
   );
 }

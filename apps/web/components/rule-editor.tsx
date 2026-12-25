@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { conditions } from '@/lib/run';
+import { useWorkspace } from './workspace-context';
 import type { Requirement } from '@/lib/types';
 
 export function RuleEditor({
@@ -18,6 +19,8 @@ export function RuleEditor({
   const [value, setValue] = useState(rule),
     [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
+  const { data } = useWorkspace();
+  const types = new Set(data.requirements.map((r) => r.evidence_type));
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -69,21 +72,64 @@ export function RuleEditor({
               onChange={(e) => setValue({ ...value, text: e.target.value })}
             />
           </label>
+          <h3>What to check</h3>
           <div className="form-grid">
-            {' '}
             <label>
               Evidence type
               <input
                 required
-                value={value.evidence_type}
+                list="evidence-types"
+                maxLength={80}
+                pattern="[A-Za-z _]+"
+                title="Choose a type or enter a name using English letters and spaces."
+                value={value.evidence_type.replaceAll('_', ' ')}
                 onChange={(e) =>
                   setValue({
                     ...value,
-                    evidence_type: e.target.value.replaceAll(' ', '_'),
+                    evidence_type: e.target.value.toLowerCase().replaceAll(' ', '_'),
                   })
                 }
               />
             </label>
+            <label>
+              Scope
+              <input
+                required
+                value={value.scope}
+                onChange={(e) => setValue({ ...value, scope: e.target.value })}
+              />
+            </label>
+            <label>
+              Required signatures (comma-separated)
+              <input
+                defaultValue={value.signatures.join(', ')}
+                onChange={(e) =>
+                  setValue({
+                    ...value,
+                    signatures: e.target.value
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+              />
+            </label>
+            <label>
+              Checklist source
+              <input
+                required
+                value={value.source_reference}
+                onChange={(e) => setValue({ ...value, source_reference: e.target.value })}
+              />
+            </label>
+          </div>
+          <datalist id="evidence-types">
+            {[...types].map((type) => (
+              <option key={type} value={type.replaceAll('_', ' ')} />
+            ))}
+          </datalist>
+          <h3>How recent must the record be?</h3>
+          <div className="form-grid">
             <label>
               Date window (months)
               <input
@@ -114,86 +160,66 @@ export function RuleEditor({
                 }
               />
             </label>
-            <label>
-              Period start
-              <input
-                type="date"
-                value={value.period_start || ''}
-                onChange={(e) => setValue({ ...value, period_start: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Period end
-              <input
-                type="date"
-                value={value.period_end || ''}
-                onChange={(e) => setValue({ ...value, period_end: e.target.value || null })}
-              />
-            </label>
-            <label>
-              Scope
-              <input
-                required
-                value={value.scope}
-                onChange={(e) => setValue({ ...value, scope: e.target.value })}
-              />
-            </label>
-            <label>
-              Minimum frequency
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={value.minimum_frequency ?? ''}
-                onChange={(e) =>
-                  setValue({
-                    ...value,
-                    minimum_frequency: e.target.value ? Number(e.target.value) : null,
-                  })
-                }
-              />
-            </label>
-            <label>
-              Numeric threshold
-              <input
-                type="number"
-                step="any"
-                value={value.minimum_value ?? ''}
-                onChange={(e) =>
-                  setValue({
-                    ...value,
-                    minimum_value: e.target.value ? Number(e.target.value) : null,
-                  })
-                }
-              />
-            </label>
-            <label>
-              Required signatures
-              <input
-                defaultValue={value.signatures.join(', ')}
-                onChange={(e) =>
-                  setValue({
-                    ...value,
-                    signatures: e.target.value
-                      .split(',')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
-              />
-            </label>
           </div>
-          <label>
-            Checklist source
-            <input
-              required
-              value={value.source_reference}
-              onChange={(e) => setValue({ ...value, source_reference: e.target.value })}
-            />
-          </label>
+          <details open={!!(rule.period_start || rule.period_end)}>
+            <summary>Specific reporting period</summary>
+            <div className="form-grid">
+              <label>
+                Period start
+                <input
+                  type="date"
+                  value={value.period_start || ''}
+                  onChange={(e) => setValue({ ...value, period_start: e.target.value || null })}
+                />
+              </label>
+              <label>
+                Period end
+                <input
+                  type="date"
+                  value={value.period_end || ''}
+                  onChange={(e) => setValue({ ...value, period_end: e.target.value || null })}
+                />
+              </label>
+            </div>
+          </details>
+          <details open={rule.minimum_frequency != null || rule.minimum_value != null}>
+            <summary>Minimum frequency or value</summary>
+            <div className="form-grid">
+              <label>
+                Minimum frequency
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={value.minimum_frequency ?? ''}
+                  onChange={(e) =>
+                    setValue({
+                      ...value,
+                      minimum_frequency: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Numeric threshold
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={value.minimum_value ?? ''}
+                  onChange={(e) =>
+                    setValue({
+                      ...value,
+                      minimum_value: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </details>
         </div>
         <div className="condition-preview" aria-live="polite">
-          <strong>Executable conditions</strong>
+          <strong>Checks to apply</strong>
           <p>{conditions(value)}</p>
         </div>
         <label className="buyer-choice">

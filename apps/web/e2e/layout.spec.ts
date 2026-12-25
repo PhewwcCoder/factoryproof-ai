@@ -88,7 +88,7 @@ test('local private workspace, six buyers, page two, responsive keyboard review'
     .toBe('ready');
   await page.reload();
   await page.getByRole('button', { name: 'Run comparison' }).click();
-  await expect(page.getByText('6 requirements checked')).toBeVisible();
+  await expect(page.locator('.comparison-summary .status-pie strong')).toHaveText('6');
   await expect(page.locator('.finding-button')).toHaveCount(6);
   await page.getByRole('button', { name: /What to collect/ }).click();
   await expect(page.getByText('No records to collect')).toBeVisible();
@@ -114,13 +114,12 @@ test('local private workspace, six buyers, page two, responsive keyboard review'
   await expect(opener).toContainText('Reviewed');
   await page.getByLabel('Toggle navigation').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('link', { name: 'Evidence vault' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'My company' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Toggle navigation')).toBeFocused();
   const run = (await state()).run!;
   const report = await page.request.get('/api/runs/' + run.id + '/report?buyer=' + run.buyers![0].key);
-  expect(await report.text()).toContain('Private evidence preparation');
-  expect(await report.text()).not.toContain('demonstration report');
+  expect((await report.json()).demo).toBe(false);
   await page.goto('/workspace/evidence');
   await page.getByRole('searchbox').fill('no-such-file');
   await expect(page.getByText('No matching evidence')).toBeVisible();

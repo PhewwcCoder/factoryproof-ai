@@ -3,6 +3,8 @@ import { createContext, useContext, useState, useRef, useEffect, useCallback } f
 import { api } from '@/lib/api';
 import type { Workspace } from '@/lib/types';
 import { savedBuyers } from '@/lib/run';
+// True once this tab has shown a workspace. Set only in the browser.
+let shown = false;
 const Context = createContext<ReturnType<typeof useSessionState>>({} as never);
 export function WorkspaceProvider({ initial, children }: { initial: Workspace; children?: React.ReactNode }) {
   const value = useSessionState(initial);
@@ -31,6 +33,12 @@ function useSessionState(initial: Workspace) {
       if (ticket === generation.current) throw error;
     }
   }, []);
+  // Coming back from another page can reuse what the server sent earlier, so ask for the saved state again.
+  useEffect(() => {
+    const timer = shown ? setTimeout(() => void refresh().catch(() => setBlocked(true))) : undefined;
+    shown = true;
+    return () => clearTimeout(timer);
+  }, [refresh]);
   useEffect(() => {
     if (!processing || busy || blocked) return;
     const timer = setTimeout(() => {

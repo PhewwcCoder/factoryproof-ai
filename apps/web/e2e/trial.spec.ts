@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { pdfText } from './pdf';
 import { resolve } from 'node:path';
 test('unauthenticated visitor completes synthetic trial; sources, report, isolation and reset', async ({
   page,
@@ -9,14 +10,13 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'One fire drill. Two buyer decisions.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Collect proof once. Answer every buyer.' })).toBeVisible();
   await page.screenshot({ path: 'test-results/landing-desktop.png', fullPage: true });
   await page.getByRole('button', { name: 'Try with Sample Documents' }).first().click();
   await expect(page).toHaveURL(/workspace\/evidence/, { timeout: 30000 });
-  await expect(
-    page.getByText('Synthetic Demonstration — Not an Official Compliance Assessment', { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator('.mast .site, .mast .demo-tag')).toHaveCount(0);
   await expect(page.locator('.evidence-row')).toHaveCount(8);
+  await expect(page.locator('.vault-note')).toContainText('8 of 8 synthetic records');
   await expect
     .poll(
       async () => {
@@ -49,7 +49,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await expect(page.getByRole('checkbox')).toHaveCount(3);
   for (const checkbox of await page.getByRole('checkbox').all()) await expect(checkbox).toBeChecked();
   await page.getByRole('button', { name: 'Run comparison' }).click();
-  await expect(page.getByText('17 requirements checked')).toBeVisible();
+  await expect(page.locator('.comparison-summary .status-pie strong')).toHaveText('17');
   const workspace = await (await page.request.get('/api/workspace')).json();
   const golden = readFileSync(
     resolve(import.meta.dirname, '../../../datasets/evaluations/public-demo-transcribed.csv'),
@@ -78,11 +78,11 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download draft report' }).first().click();
+  await page.getByRole('button', { name: 'Download all buyers (PDF)' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toContain('factoryproof');
-  const reportPath = await download.path();
-  expect(readFileSync(reportPath!, 'utf8')).toContain('2026-12-26');
+  const report = await pdfText(download);
+  for (const part of ['2026-12-26', 'What you lack (9)', 'What you have (8)', 'Demo Buyer C']) expect(report).toContain(part);
   const outsider = await browser.newContext({ baseURL });
   const guest = await outsider.newPage();
   await guest.goto('/');
@@ -120,7 +120,7 @@ test('unauthenticated visitor completes synthetic trial; sources, report, isolat
   await page.goto('/docs');
   await expect(page.getByRole('heading', { name: 'What actually runs' })).toBeVisible();
   await page.goto('/architecture');
-  await expect(page.getByRole('heading', { name: 'FP-Extract: the fine-tuned model' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /FP-Extract model/ })).toBeVisible();
   const pdfFile = await page.request.get('/files/factoryproof-ai-architecture.pdf');
   expect(pdfFile.status()).toBe(200);
   expect((await pdfFile.body()).subarray(0, 5).toString()).toBe('%PDF-');

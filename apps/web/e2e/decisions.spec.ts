@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { pdfText } from './pdf';
 import type { Workspace } from '../lib/types';
 
 const state = async (page: Page): Promise<Workspace> => (await page.request.get('/api/workspace')).json();
@@ -11,10 +11,11 @@ async function compare(page: Page) {
   // dashboard.spec.ts. Selection resets on navigation, so scope every run here.
   await page.getByRole('checkbox', { name: /Demo Buyer C/ }).uncheck();
   await runButton(page).click();
-  await expect(page.getByText('10 requirements checked')).toBeVisible();
+  await expect(page.locator('.comparison-summary .status-pie strong')).toHaveText('10');
   await expect.poll(async () => (await state(page)).run?.id).not.toBe(old);
   const run = (await state(page)).run!;
-  await expect(page.getByText(run.id, { exact: false }).first()).toBeVisible();
+  await expect(page.locator('.comparison-summary')).toHaveAttribute('data-run-id', run.id);
+  await expect(page.locator('main')).not.toContainText(run.id);
   return run;
 }
 async function start(page: Page) {
@@ -33,13 +34,11 @@ async function start(page: Page) {
 }
 async function edit(page: Page, training = false) {
   await page.goto('/workspace/buyers');
+  await page.getByRole('button', { name: training ? /Demo Buyer B/ : /Demo Buyer A/ }).click();
   const rules = page
     .locator('.requirement-row')
     .filter({ hasText: training ? 'Safety training' : 'Fire drill record' });
-  await rules
-    .nth(training ? 1 : 0)
-    .getByRole('button')
-    .click();
+  await rules.getByRole('button', { name: /Edit rule/ }).click();
   await page.getByLabel(training ? 'Numeric threshold' : 'Date window (months)').fill(training ? '28' : '9');
   const txt = page.getByLabel('Requirement text');
   await txt.fill(
@@ -54,17 +53,16 @@ async function edit(page: Page, training = false) {
   await expect(page.getByText(/Requirement saved/)).toBeVisible();
   await page.goto('/workspace/compare');
 }
-async function reports(page: Page, id: string) {
+async function reports(page: Page) {
   await page.goto('/workspace/reports');
   for (const [i, b] of ['A', 'B'].entries()) {
     const download = page.waitForEvent('download');
     await page
-      .getByRole('button', { name: /Download draft/ })
+      .getByRole('button', { name: 'Download PDF', exact: true })
       .nth(i)
       .click();
-    const body = readFileSync(await (await download).path(), 'utf8');
-    expect(body).toContain(id);
-    expect(body).toContain('## What to collect');
+    const body = await pdfText(await download);
+    expect(body).toContain('What to do (');
     expect(body).not.toContain((i ? 'A' : 'B') + '-WAGE-01');
     expect(body).toContain(b + '-TRAIN-01');
     expect(body).not.toContain((i ? 'A' : 'B') + '-FIRE-01');
@@ -75,9 +73,15 @@ async function reports(page: Page, id: string) {
 test('R01 to R02 preserves the earlier finding and updates the full decision trail', async ({ page }) => {
   await start(page);
   const old = await compare(page);
+  await expect(page.locator('.comparison-table')).not.toContainText('01_fire_drill_log.pdf');
+  await expect(page.locator('.comparison-table')).not.toContainText('Page 1 ·');
   const collect = page.getByRole('button', { name: /What to collect/ });
   await collect.click();
   await expect(page.getByText('4 requests · 6 affected checks')).toBeVisible();
+  await expect(page.locator('.collection')).not.toContainText('Demo Threadworks Ltd.');
+  const validity = page.locator('.collection-validity');
+  await expect(validity).toHaveText('Valid until 2026-11-30; assessed on 2026-12-26.');
+  await expect(validity).toHaveCSS('font-weight', '700');
   const wages = page.locator('.collection-row').filter({ hasText: 'Wage summary' });
   await expect(wages).toContainText('2026-09-01 through 2026-11-30');
   for (const key of ['A-WAGE-01', 'B-WAGE-01']) {
@@ -97,15 +101,15 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await page.getByRole('checkbox', { name: /Demo Buyer C/ }).uncheck();
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await expect(row(page, 'Fire drill record')).toContainText('2026-06-26');
-  await expect(page.getByText(old.id, { exact: false })).toBeVisible();
+  await expect(page.locator('.comparison-summary')).toHaveAttribute('data-run-id', old.id);
   await collect.click();
   await expect(page.getByText('4 requests · 6 affected checks')).toBeVisible();
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await runButton(page).click();
   await expect(row(page, 'Fire drill record').getByText('Supported', { exact: true })).toHaveCount(2);
   await expect(page.locator('main')).not.toContainText('Supported by one.');
-  await expect(page.locator('.summary-strip')).toContainText('5 supported');
-  await expect(page.locator('.summary-strip')).toContainText('2 reusable records');
+  await expect(page.locator('.comparison-summary .chart-key li', { hasText: 'Supported' }).locator('b')).toHaveText('5');
+  await expect(page.locator('.panel-toolbar')).toContainText('2 reusable records');
   const fire = row(page, 'Fire drill record'),
     run = (await state(page)).run!;
   expect(run.id).not.toBe(old.id);
@@ -119,7 +123,7 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await collect.click();
   await expect(page.getByText('3 requests · 5 affected checks')).toBeVisible();
   await expect(page.locator('.collection-row').filter({ hasText: 'A-FIRE-01' })).toHaveCount(0);
-  await reports(page, run.id);
+  await reports(page);
 });
 
 test('R05 changes training, reuse and both scoped reports', async ({ page }) => {
@@ -130,8 +134,8 @@ test('R05 changes training, reuse and both scoped reports', async ({ page }) => 
   await expect(training).toContainText('27');
   await expect(training).toContainText('28');
   await expect(training.getByText('Insufficient', { exact: true })).toHaveCount(1);
-  await expect(page.locator('.summary-strip')).toContainText('3 supported');
-  await expect(page.locator('.summary-strip')).toContainText('0 reusable records');
+  await expect(page.locator('.comparison-summary .chart-key li', { hasText: 'Supported' }).locator('b')).toHaveText('3');
+  await expect(page.locator('.panel-toolbar')).toContainText('0 reusable records');
   await page.getByRole('button', { name: /Reusable evidence/ }).click();
   await expect(page.locator('.comparison-row')).toHaveCount(0);
   await expect(page.getByText('No matching evidence groups')).toBeVisible();
@@ -148,7 +152,7 @@ test('R06 and R07, selection, history, reprocessing and reviewed report', async 
   await c.uncheck();
   await b.uncheck();
   await runButton(page).click();
-  await expect(page.getByText('5 requirements checked')).toBeVisible();
+  await expect(page.locator('.comparison-summary .status-pie strong')).toHaveText('5');
   const first = (await state(page)).run!;
   const path = '/api/runs/' + first.id;
   expect((await page.request.get(path + '/report?buyer=')).status()).toBe(404);
@@ -175,14 +179,15 @@ test('R06 and R07, selection, history, reprocessing and reviewed report', async 
   await expect(runButton(page)).toBeDisabled();
   await b.check();
   await runButton(page).click();
-  await expect(page.getByText(/Comparison complete/)).toBeVisible();
+  await expect(page.locator('.comparison-header strong')).toHaveText(['Demo Buyer B']);
+  await expect(page.getByText(/Comparison complete/)).toHaveCount(0);
   const second = (await state(page)).run!;
   expect(second.findings).toHaveLength(5);
   expect(second.findings.every((f) => !f.review && f.requirement.buyer_id === 'buyer-b')).toBe(true);
   const report = await page.request.get(path + '/report?final=true&buyer=buyer-a');
   expect(report.ok()).toBe(true);
   expect(await report.text()).toContain('INSUFFICIENT');
-  expect(await report.text()).toContain('## What to collect');
+  expect((await report.json()).reviewed).toBe(true);
   expect(await report.text()).toContain('Confirmed the saved result.');
   expect(await report.text()).not.toContain('B-WAGE');
   const id = second.findings.find((f) => f.document_id)!.document_id;

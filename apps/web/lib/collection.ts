@@ -161,39 +161,3 @@ export function collect(run: Pick<Run, 'id' | 'reference_date' | 'findings'>): R
     (a, b) => b.buyerIds.length - a.buyerIds.length || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
   );
 }
-
-export function collectionReport(run: Run, findings: Finding[]) {
-  const items = collect({ id: run.id, reference_date: run.reference_date, findings });
-  return [
-    '## What to collect',
-    ...(items.length
-      ? items.map(
-          (item) =>
-            '- ' +
-            item.action +
-            ' — ' +
-            item.title +
-            ' · ' +
-            item.scope +
-            ' · ' +
-            item.period +
-            '. ' +
-            item.next +
-            '\n' +
-            item.origins
-              .map(
-                ({ finding: f, index }) =>
-                  '  - ' +
-                  f.requirement.id +
-                  ' v' +
-                  f.requirement.version +
-                  ' · check ' +
-                  (index + 1) +
-                  ' — ' +
-                  f.checks[index].reason,
-              )
-              .join('\n'),
-        )
-      : ['No outstanding requests for these findings.']),
-  ];
-}

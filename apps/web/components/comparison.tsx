@@ -5,31 +5,53 @@ import { useState } from 'react';
 import type { Finding, Run } from '@/lib/types';
 import { summary, savedBuyers, decisive } from '@/lib/run';
 import { Empty, StatusBadge } from './ui';
-export function RunSummary({ run }: { run: Run }) {
-  const { checked, counts, groups, reused } = summary(run.findings);
+import { ResultsChart } from './status-chart';
+import { useNum, useT } from '@/lib/i18n';
+
+export function ComparisonProgress() {
+  const t = useT();
   return (
-    <div className="summary-strip">
-      <span>
-        <strong>{checked}</strong> requirement{checked === 1 ? '' : 's'} checked
-      </span>
-      <span>{counts.SUPPORTED} supported</span>
-      <span>{counts.INSUFFICIENT} insufficient</span>
-      <span>{counts.MISSING} missing</span>
-      <span>{counts.NEEDS_REVIEW} for review</span>
-      <span>
-        {groups.size} evidence group{groups.size === 1 ? '' : 's'}
-      </span>
-      <span>
-        {reused.size} reusable record{reused.size === 1 ? '' : 's'}
-      </span>
+    <div className="comparison-progress" role="status">
+      <div className="analysis-pages" aria-hidden="true">
+        <FileText />
+        <FileText />
+        <FileText />
+      </div>
+      {t('compare.analysis')}
     </div>
+  );
+}
+
+function ComparisonSummary({ run, counts }: { run: Run; counts: ReturnType<typeof summary>['counts'] }) {
+  const t = useT(),
+    n = useNum();
+  return (
+    <section className="comparison-summary" aria-label={t('compare.results')} data-run-id={run.id}>
+      <ResultsChart counts={counts} />
+      <div className="buyer-coverage">
+        <h3>{t('compare.coverage')}</h3>
+        {savedBuyers(run).map((buyer) => {
+          const checks = run.findings.filter((f) => f.requirement.buyer_id === buyer.key);
+          const supported = checks.filter((f) => f.status === 'SUPPORTED').length;
+          return (
+            <div key={buyer.key}>
+              <span>{buyer.name}</span>
+              <meter min={0} max={checks.length || 1} value={supported} aria-label={buyer.name} />
+              <b>
+                {n(supported)} / {n(checks.length)}
+              </b>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, index?: number) => void }) {
   const [collecting, setCollecting] = useState(false);
   const items = collect(run);
   const [filter, setFilter] = useState('All groups');
-  const { groups, reused } = summary(run.findings),
+  const { groups, reused, counts } = summary(run.findings),
     buyers = savedBuyers(run);
   const rows = [...groups].filter(([, fs]) =>
     filter === 'Needs attention'
@@ -40,7 +62,7 @@ export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, i
   );
   return (
     <>
-      <RunSummary run={run} />
+      <ComparisonSummary run={run} counts={counts} />
       <div className="view-switch" role="group" aria-label="Comparison view">
         <button aria-pressed={!collecting} onClick={() => setCollecting(false)}>
           Buyer results
@@ -50,17 +72,15 @@ export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, i
         </button>
       </div>
       {collecting && <CollectionList items={items} buyers={buyers} inspect={inspect} />}
-      <div hidden={collecting} className="table-panel">
+      <div hidden={collecting} className="buyer-results">
         <div className="panel-toolbar">
-          {buyers.length > 2 && <small>Scroll across to compare {buyers.length} buyers</small>}
+          <small>
+            {groups.size} evidence group{groups.size === 1 ? '' : 's'} · {reused.size} reusable record
+            {reused.size === 1 ? '' : 's'}
+          </small>
           <div className="segmented" aria-label="Finding filter">
             {['All groups', 'Needs attention', 'Reusable evidence'].map((name) => (
-              <button
-                key={name}
-                aria-pressed={filter === name}
-                className={filter === name ? 'selected' : ''}
-                onClick={() => setFilter(name)}
-              >
+              <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
                 {name}
               </button>
             ))}
@@ -80,63 +100,46 @@ export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, i
               <span>Evidence</span>
               {buyers.map((b) => (
                 <div key={b.key}>
-                  <span className="buyer-mark mini">{b.initials}</span>
                   <strong>{b.name}</strong>
                 </div>
               ))}
             </div>
-            {rows.map(([type, fs]) => {
-              const shared = !!fs[0].document_id && fs.every((f) => f.document_id === fs[0].document_id);
-              return (
-                <div className="comparison-row" key={type}>
-                  <div className="requirement-cell">
-                    <FileText size={19} />
-                    <div>
-                      <strong>
-                        {new Set(fs.map((f) => f.requirement.title)).size === 1
-                          ? fs[0].requirement.title
-                          : type.replaceAll('_', ' ')}
-                      </strong>
-                      {shared && <span className="filename">{fs[0].document_name}</span>}
-                      <small>
-                        {fs.filter((f) => f.status === 'SUPPORTED').length} of {fs.length} supported
-                      </small>
-                    </div>
+            {rows.map(([type, fs]) => (
+              <div className="comparison-row" key={type}>
+                <div className="requirement-cell">
+                  <FileText size={19} />
+                  <div>
+                    <strong>
+                      {new Set(fs.map((f) => f.requirement.title)).size === 1
+                        ? fs[0].requirement.title
+                        : type.replaceAll('_', ' ')}
+                    </strong>
+                    <small>
+                      {fs.filter((f) => f.status === 'SUPPORTED').length} of {fs.length} supported
+                    </small>
                   </div>
-                  {buyers.map((b) => {
-                    const cells = fs.filter((f) => f.requirement.buyer_id === b.key);
-                    return (
-                      <div className="result-cell" key={b.key}>
-                        {cells.length ? (
-                          cells.map((f) => (
-                            <Result key={f.id} shared={shared} f={f} buyer={b.name} open={() => inspect(f)} />
-                          ))
-                        ) : (
-                          <span className="meta">{b.name} · No rule</span>
-                        )}
-                      </div>
-                    );
-                  })}
                 </div>
-              );
-            })}
+                {buyers.map((b) => {
+                  const cells = fs.filter((f) => f.requirement.buyer_id === b.key);
+                  return (
+                    <div className="result-cell" key={b.key}>
+                      {cells.length ? (
+                        cells.map((f) => <Result key={f.id} f={f} buyer={b.name} open={() => inspect(f)} />)
+                      ) : (
+                        <span className="meta">{b.name} · No rule</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         )}
       </div>
     </>
   );
 }
-function Result({
-  f,
-  buyer,
-  open,
-  shared,
-}: {
-  shared: boolean;
-  f: Finding;
-  buyer: string;
-  open: () => void;
-}) {
+function Result({ f, buyer, open }: { f: Finding; buyer: string; open: () => void }) {
   const c = decisive(f),
     r = f.requirement;
   return (
@@ -154,14 +157,6 @@ function Result({
           .split(/(\d{4}-\d{2}-\d{2})/g)
           .map((part, i) => (i % 2 ? <time key={i}>{part}</time> : part))}
       </span>
-      <small>
-        {!shared && (f.document_name ?? 'No matching record')}
-        {c?.citation && (
-          <>
-            {shared ? '' : ' · '}Page {c.citation.page} · {c.citation.quote}
-          </>
-        )}
-      </small>
       <span className="finding-link">
         {f.review ? 'Reviewed' : 'View checks & source'}
         <ChevronRight size={14} />

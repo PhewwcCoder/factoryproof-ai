@@ -12,6 +12,7 @@ const titles: Record<string, string> = {
   'Overtime Register': 'overtime_register',
   'PPE Distribution Record': 'ppe_distribution',
   'First Aid Box Inspection': 'first_aid',
+  'Daily Attendance Register': 'attendance_register',
   'প্রাথমিক চিকিৎসা বাক্স পরিদর্শন': 'first_aid',
   'অগ্নি মহড়া রেজিস্টার': 'fire_drill',
 };
@@ -21,6 +22,7 @@ const labels: Record<string, string> = {
   'Inspection date': 'event_date',
   'Meeting date': 'event_date',
   'Distribution date': 'event_date',
+  'Attendance date': 'event_date',
   'Valid until': 'expiry_date',
   'Period start': 'period_start',
   'Period end': 'period_end',
@@ -28,6 +30,7 @@ const labels: Record<string, string> = {
   'Facility / unit': 'scope',
   'Attendance count': 'value',
   'Workers issued PPE': 'value',
+  'Workers present': 'value',
   'পরিদর্শনের তারিখ': 'event_date',
   'মহড়ার তারিখ': 'event_date',
   'মেয়াদ উত্তীর্ণের তারিখ': 'expiry_date',

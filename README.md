@@ -1,46 +1,149 @@
+![FactoryProof AI homepage animation showing how two buyers assess the same fire drill](docs/images/factoryproof.gif)
+
 # FactoryProof AI
 
-Source-grounded cross-buyer evidence reconciliation. One record can support one buyer while failing another buyer's date or sign-off conditions.
+**Can three buyers use the same fire drill report?** On 26 December 2026, a drill held on 26 April is eight months old. Buyer A accepts only the last six months. Buyers B and C allow twelve. A factory team can reuse the April report for two buyers and see exactly why the third needs a newer one.
 
-**Synthetic Demonstration — Not an Official Compliance Assessment**
+FactoryProof helps garment factories check Bangla and English records against buyer checklists, trace each finding to its source and prepare a reply. **All demo records are synthetic and the buyers are fictional.** Results describe the available evidence. FactoryProof does not certify compliance.
+
+[Run locally](#run-locally) · [Try the demo](#try-the-sample-workspace) · [How it works](#how-factoryproof-works) · [Evaluation](docs/evaluation/README.md) · [Deployment](docs/deployment.md)
+
+## Try the sample workspace
+
+Choose **Try with Sample Documents** on the homepage. To start the app on your computer, follow [Run locally](#run-locally). Each demo session starts with eight files, three buyer checklists and a fixed assessment date of **26 December 2026**. Use **Reset demo** to restore the sample.
+
+### 1. Find a factory record
+
+Open **My company → Documents**. Search by filename, record type or passage. Select a file to see its source text or preview the original PDF. A **Ready** file has finished processing. Its contents may still fall short of a buyer’s rules.
+
+![My company lists eight synthetic files with processing status, type and version](docs/images/documents.png)
+
+<details>
+<summary>Inspect a Bangla first-aid record</summary>
+
+Select the last file. Compare the inspection date in the original Bangla passage with the date in the extracted fields. Each field links back to the page that supplied it.
+
+![The Bangla source passage and extracted inspection details side by side](docs/images/bangla-source.png)
+
+</details>
+
+### 2. Check the buyer’s rules
+
+In **Buyer requirements**, select a buyer and expand a requirement. A buyer may specify a date range, a minimum attendance count or a required sign-off. The fire drill rule for Buyer A also requires the safety officer’s signature.
+
+![Buyer A’s checklist showing the fire drill, training and inspection requirements](docs/images/buyers.png)
+
+### 3. Compare buyers side by side
+
+Choose **Cross-buyer comparison → Run comparison** with all three buyers selected. The first run shows **8 supported, 6 insufficient and 3 missing** across 17 checks. A record counts as reusable when it supports requirements for more than one buyer.
+
+![The comparison chart and fire drill results for three fictional buyers](docs/images/comparison.png)
+
+Select **View checks & source** under Buyer A. Page one identifies 26 April as the exercise date. The six-month window starts on 26 June. That two-month gap explains the result.
+
+<details>
+<summary>See the highlighted source and try changing a rule</summary>
+
+![The fire drill log highlights 26 April beside Buyer A’s date check](docs/images/source.png)
+
+In **Buyer requirements**, edit Buyer A’s fire drill window and wording to nine months. Review the preview and save. The app flags the previous results until you rerun the comparison. All three buyers can now use the April record.
+
+For a different experiment, change Buyer B’s training minimum from 25 to 28. The attendance record lists 27 people. Rerun to see which buyer can still use it. Reset the demo and run the default comparison again before continuing.
+
+</details>
+
+### 4. Collect the missing evidence once
+
+Open **What to collect**. The nine open checks become **six requests**. The existing electrical inspection certificate expired on 30 November. A current certificate with the right sign-off could resolve three checks, one for each buyer. Select a buyer to inspect the exact rule.
+
+![One electrical certificate request links to three buyer checks](docs/images/collect.png)
+
+A missing record means the workspace lacks evidence. The activity may still have taken place. Request the original record and never recreate a sign-off.
+
+### 5. Read the company dashboard
+
+Return to **My company → Readiness**. The dashboard shows document gaps, expiry dates and progress by buyer. The chart counts checks. The **56/100** score gives full credit for supported evidence, half for needs review, a quarter for insufficient evidence and zero for missing evidence. The [formula](apps/web/lib/kpi.ts) rounds `100 × (8 + 6 × 0.25) ÷ 17` to 56.
+
+![The readiness dashboard separates the weighted score from the number of checks](docs/images/readiness.png)
+
+## Use the assistant
+
+### Ask a question in English or Bangla
+
+In **Assistant → Ask records**, try “If we renew our electrical inspection certificate, how many buyer requirements could be resolved?” The answer uses saved checks. Open a source to verify the dates.
+
+![An answer lists three affected buyers and links to the certificate](docs/images/ask.png)
+
+<details>
+<summary>Read a buyer’s email and prepare a reply</summary>
+
+In **Buyer request**, paste the message or choose **Use a sample message**, then **Read request**. Review the deadline and the requested records against the selected buyer’s saved rules.
+
+![The sample email becomes a dated list of records requested by Demo Buyer A](docs/images/buyer-request.png)
+
+Edit the draft before sharing it. The app sends nothing automatically.
+
+![Editable draft reply based on the requested documents](docs/images/reply.png)
+
+</details>
+
+### Show a possible contradiction
+
+In **Assistant → Contradictions**, choose **Add to records** beside the [optional synthetic attendance register](datasets/public-demo/optional/09_attendance_register.csv). **Download CSV** saves a separate copy. Once processing finishes, select the register and drill log, then choose **Check records**.
+
+![The drill log lists 82 participants and the optional attendance register lists 61 workers present](docs/images/conflict.png)
+
+The counts differ by 21 on 26 April. Open both passages and check who each record includes. This flag prompts human review and leaves buyer findings unchanged.
+
+## Review and share
+
+Use **Human review** to inspect findings and record reviewer decisions. **Reports** groups supported records, gaps and next steps. Download a PDF for all buyers or one buyer. A single-buyer download contains only that buyer’s requests.
+
+![Demo Buyer A’s evidence report with missing items, available records and next steps](docs/images/reports.png)
+
+<details>
+<summary>See the review queue</summary>
+
+![Pending findings with their evidence status and reviewer status](docs/images/review.png)
+
+</details>
+
+## How FactoryProof works
+
+The web app runs on Cloudflare Workers with vinext and Hono. Queues process documents. D1 stores workspace data and private originals as bounded BLOBs. Private accounts accept PDF and text uploads up to 1 MB. Sessions scope access to each workspace. The demo uses expiring sessions, scheduled cleanup and rate limits.
+
+The app extracts text from supported files and links facts to their source pages. Rules check dates, values, scope and sign-offs. AI can suggest fields for unfamiliar layouts. These records require review. The architecture viewer also shows the planned OCR and fine-tuned extraction stages.
+
+![The website’s architecture viewer traces records through extraction, rule checks and review](docs/images/architecture.png)
+
+<details>
+<summary>How questions use the factory’s records</summary>
+
+The assistant searches within the active workspace, combines keyword and meaning-based results, masks sensitive contact details and checks source references. Some questions use direct calculations. Buyer rules determine evidence status independently of the language model.
+
+![The Ask records diagram shows retrieval, filtering, calculation and source checking](docs/images/rag.png)
+
+</details>
 
 ## Run locally
 
-Requires Node 24. From `apps/web`:
+Use Node 24. Start in the repository root.
 
 ```sh
+cd apps/web
 npm ci
 npm run db:local
 npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000 and choose **Try with Sample Documents**. Local Workers, D1 and Queues need no model key or billing activation. `npm run dev` starts Vite.
+Open [localhost on port 3000](http://127.0.0.1:3000). For development, use `npm run dev` in `apps/web`. Local Workers, D1, Queues and the rule comparison work without a model key or billing activation. AI features can use Workers AI through your Cloudflare login and count toward its daily allowance. An optional provider key changes the preferred model and keeps Workers AI as a fallback.
 
-## Product
+The free configuration uses D1 for originals to avoid R2 billing activation. See [deployment](docs/deployment.md), [security](docs/security.md), the [design system](docs/design/DESIGN_SYSTEM.md) and the app’s [public documentation](http://127.0.0.1:3000/docs).
 
-- Isolated public trial with four actual synthetic PDFs and two fictional buyer checklists.
-- Evidence vault, extracted source passages and original PDF previews.
-- Queued native PDF extraction, deterministic cross-buyer constraints and explicit uncertainty.
-- Buyer rule editing/versioning, human reviews, downloadable draft/reviewed reports.
-- Private account login, tenant-authorized PDF/text uploads capped at 1 MB.
-- Reset, expiring sessions, scheduled cleanup, rate limits and public `/docs`.
+## Verify the results
 
-Fixed assessment date: **2026-12-26**. The April 26 fire drill fails Buyer A's six-month condition and supports Buyer B's twelve-month condition.
-
-Choose **Cross-buyer comparison → Run comparison**. Each run keeps its effective date, buyers, rule versions, per-condition passages and record revisions. The reuse count only includes documents supporting distinct buyers. Edit the fire drill rule and its wording to nine months, confirm the condition preview and save. The previous comparison stays labeled until you rerun. Both buyers then support the April record. Approval confirms the finding, including any gap.
-
-See [BUILD-1 verification](docs/final-progress.md) for the local checks and fixture results.
-
-## What to collect
-
-Select **What to collect** beside Buyer results. The default synthetic run has six affected checks and four requests. Both buyers need the same wage period and a current electrical certificate. Buyer A needs a later drill record and Buyer B needs the original worker representative sign-off. Open either buyer link to see its exact condition. The nine-month edit removes only the drill request. Reset the sample and change Buyer B’s training minimum from 25 to 28 to see how 27 attendees affect support and reuse.
-
-The list is recalculated from saved findings. A buyer download includes only that buyer’s requests. A missing document says nothing about whether an activity took place. Never recreate sign-offs.
-
-## Free-only architecture
-
-Workers + vinext + Hono + D1 + Queues. Private originals use bounded D1 BLOBs. R2 is omitted because its activation allows overage billing. No paid Workers upgrade or hosted LLM call is enabled. See [deployment](docs/deployment.md) and [security](docs/security.md).
+The [25 December 2026 evaluation](docs/evaluation/README.md) recorded 17/17 expected buyer outcomes, 22/22 fixed questions and 13/15 contradiction and buyer-request cases on synthetic data. One contradiction was missed. One request timed out and the fallback misread it. Performance on real factory records remains unmeasured.
 
 ```sh
 npm --prefix apps/web test
@@ -51,8 +154,8 @@ python -m pytest tests
 python -m ruff check services tests
 ```
 
-Run these checks from the repository root with the local preview running and BASE_URL unset. The browser suite uses Chrome locally and provisions temporary synthetic private tenants only in local D1. Tests extract real PDFs and compare all ten outcomes with an independent evaluation CSV. The original ZIP, buyer JSON and expected_results.csv were absent from the supplied folder; included rules/evaluation are explicitly labeled contact-sheet transcriptions. See [provenance](datasets/public-demo/README.md).
+Run these checks from the repository root with the local preview running and BASE_URL unset. The browser suite uses Chrome locally and provisions temporary synthetic private tenants only in local D1. Tests extract the real files and compare all 17 outcomes with an independent evaluation CSV. The original ZIP, buyer JSON and expected_results.csv were absent from the supplied folder. The included rules and evaluation are labeled contact-sheet transcriptions. See [provenance](datasets/public-demo/README.md).
 
-Scanned PDF OCR, arbitrary narrative interpretation, hosted LLM extraction and vector retrieval are future work. Current parsing recognizes sample forms and labeled fields; unresolved facts require review. Sign-off text is not signature authenticity verification.
+`node scripts/evaluate-ask.mjs` from `apps/web` checks 22 fixed questions against the real model on a running local app. `node scripts/evaluate-assistant.mjs` checks contradictions and buyer requests on synthetic records. Both use the daily AI allowance, so CI does not run them. Results and pending runs are in [evaluation](docs/evaluation/README.md).
 
-Video production files and references are in [`video/`](video/README.md), preserving their separate Git history and existing changes.
+Scanned PDF OCR and a fine-tuned extractor are future work. The parser recognizes sample forms and labeled fields. The guided model can suggest fields for other text, and those records require review. A recorded sign-off cannot establish the authenticity of a signature. See [local verification](docs/final-progress.md) for the checks performed.

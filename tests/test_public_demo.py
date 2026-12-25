@@ -15,9 +15,12 @@ def test_only_evaluated_originals_are_shipped_in_the_demo():
         records = {row["document_filename"] for row in csv.DictReader(source)} - {""}
     assert len(records) == 8
     shipped = {path for path in (PUBLIC / "demo").rglob("*") if path.is_file()}
-    assert shipped == {PUBLIC / "demo" / "evidence" / name for name in records}
+    evaluated = {PUBLIC / "demo" / "evidence" / name for name in records}
+    # Added only on request, for the contradiction check. It is not part of the evaluated set.
+    optional = {PUBLIC / "demo" / "optional" / "09_attendance_register.csv"}
+    assert shipped == evaluated | optional
     for path in shipped:
-        assert path.read_bytes() == (SAMPLE / "evidence" / path.name).read_bytes()
+        assert path.read_bytes() == (SAMPLE / path.parent.name / path.name).read_bytes()
     assert not list(PUBLIC.rglob(ORACLE.name))
 
 

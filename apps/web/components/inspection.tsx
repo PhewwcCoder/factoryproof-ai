@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileText, X } from 'lucide-react';
 import { useWorkspace } from './workspace-context';
 import { StatusBadge } from './ui';
-import type { Evidence, Finding } from '@/lib/types';
+import type { Citation, Evidence, Finding } from '@/lib/types';
 import { decisive } from '@/lib/run';
 import { api } from '@/lib/api';
 export function Inspection({
@@ -11,8 +11,10 @@ export function Inspection({
   finding,
   runId,
   checkIndex,
+  passage,
   onClose,
 }: {
+  passage?: Citation;
   runId?: string;
   checkIndex?: number;
   document?: Evidence;
@@ -27,7 +29,7 @@ export function Inspection({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState(false),
-    [citation, setCitation] = useState(focusCheck?.citation),
+    [citation, setCitation] = useState(passage ?? focusCheck?.citation),
     [selectedPage, setPage] = useState<number>();
   const [unavailable, setUnavailable] = useState(false);
   // Workbooks download rather than render inline; their sheets are shown as extracted pages.

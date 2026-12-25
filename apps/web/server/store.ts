@@ -1,5 +1,11 @@
+import type { AiBinding } from './ai/model';
 export interface Env {
  DB: D1Database; EXTRACTION: Queue<Job>; ASSETS: Fetcher;
+ LOCAL_PREVIEW?: string;
+ /** Optional: every feature keeps a non-AI path when the binding is absent. */
+ AI?: AiBinding;
+ /** Optional secret. When set, OpenAI answers first and Workers AI is the backup. */
+ OPENAI_API_KEY?: string;
 }
 export type Job={tenant:string;document:string};
 export type Session={tenant_id:string;role:string;user_name:string;expires_at:number;demo:number;name:string};

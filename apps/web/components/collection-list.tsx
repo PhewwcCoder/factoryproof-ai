@@ -3,6 +3,22 @@ import type { Buyer, Finding } from '@/lib/types';
 import type { RequestItem } from '@/lib/collection';
 import { Empty } from './ui';
 
+function RequestReasons({ origins }: Pick<RequestItem, 'origins'>) {
+  const checks = origins.map(({ finding, index }) => finding.checks[index]);
+  // Requests are grouped by rule. A missing record is already explained by the request.
+  const rule = checks[0]?.rule;
+  if (rule === 'evidence') return null;
+  return [...new Set(checks.map((check) => check.reason))].map((reason) =>
+    rule === 'expiry' ? (
+      <strong className="collection-validity" key={reason}>
+        {reason}
+      </strong>
+    ) : (
+      <small key={reason}>{reason}</small>
+    ),
+  );
+}
+
 export function CollectionList({
   items,
   buyers,
@@ -33,14 +49,11 @@ export function CollectionList({
           <div>
             <small>{item.action}</small>
             <h3>{item.title}</h3>
-            <p>{item.scope || 'Scope unknown'}</p>
             <strong>{item.period}</strong>
           </div>
           <div>
             <p>{item.next}</p>
-            {[...new Set(item.origins.map((o) => o.finding.checks[o.index].reason))].map((reason) => (
-              <small key={reason}>{reason}</small>
-            ))}
+            <RequestReasons origins={item.origins} />
           </div>
           <div>
             {item.origins.map(({ finding: f, index }) => (

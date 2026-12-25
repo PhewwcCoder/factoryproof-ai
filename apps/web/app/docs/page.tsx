@@ -29,11 +29,11 @@ export default function Docs() {
         <section>
           <h2>Try the public demonstration</h2>
           <ol>
-            <li>Open your isolated synthetic workspace. Eight records appear in the Evidence Vault: four supplied PDFs plus a Markdown certificate, an Excel register, a CSV record and a Bangla text record.</li>
+            <li>Open My company to see eight synthetic records, including four PDFs, a Markdown certificate, an Excel register, a CSV record and a Bangla text record.</li>
             <li>Open the fire drill record and inspect its original PDF and extracted passages.</li>
-            <li>Select the three fictional buyers in Cross-buyer comparison, then choose Run comparison. The Overview shows the readiness dashboard for the latest run.</li>
+            <li>Select the three fictional buyers in Cross-buyer comparison, then choose Run comparison. In My company, switch between Readiness and Documents to see the latest results or inspect a file.</li>
             <li>
-              Open a finding to inspect the supporting page. Missing records show the buyer clause instead.
+              Select View checks &amp; source to see the filename, page and highlighted passage. Missing records show the buyer clause.
             </li>
             <li>
               Open What to collect. Follow both checks in the shared wage request back to the same reporting
@@ -41,8 +41,8 @@ export default function Docs() {
               save. The previous run stays visible until you rerun.
             </li>
             <li>
-              Download a draft for one buyer, or approve each of that buyer’s findings to export a reviewed
-              report. Reset the demo to restore the original rules.
+              Open Reports to see what is missing, what is ready and what to do next. Download it as a PDF for one
+              buyer or for all. It is marked Draft until every finding is approved. Reset the demo to restore the original rules.
             </li>
           </ol>
           <p>
@@ -73,10 +73,9 @@ export default function Docs() {
             signatures, attendance thresholds, certificate validity, and reporting periods.
           </p>
           <p>
-            The demo uses real PDF extraction. It does not use fixture-based extraction or a hosted language
-            model. “Run comparison” is the product action; this reproducible trial uses the deterministic
-            extraction path and makes no paid model calls. Unsupported or ambiguous extraction stays visible
-            as Needs review.
+            The demo uses real PDF extraction, not fixtures. “Run comparison” is fully deterministic: no language
+            model takes part in a finding. If the parser cannot recognise a record, a guided model may suggest
+            fields, each matched to the line that states it. That record stays in Needs review.
           </p>
           <p>
             Buyer A and B requirements were manually transcribed from the supplied contact sheet. The original
@@ -100,6 +99,43 @@ export default function Docs() {
               chronology, or unverified source passages.
             </li>
           </ul>
+        </section>
+        <section>
+          <h2>Ask records</h2>
+          <p>
+            Ask in English or Bangla. Questions about expiry dates, open items, renewals and saved records are
+            calculated from the workspace without a model. Other questions search your records by keyword and
+            meaning, then a guided open model answers from the passages found. Every answer links to its source.
+          </p>
+          <ul>
+            <li>Search covers your workspace only.</li>
+            <li>
+              Emails, phone numbers and ID numbers are hidden before the model reads a passage. Names are not
+              hidden.
+            </li>
+            <li>
+              An answer is discarded if it has no source, states a number its source does not contain, or gives a
+              compliance verdict. You see the closest passages instead.
+            </li>
+            <li>Questions are rate limited and AI use has a daily cap. The audit log does not store the question.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Buyer requests and contradictions</h2>
+          <p>
+            <strong>Buyer request</strong> reads a message you paste and lists the records and deadline it asks for.
+            Each status comes from that buyer’s saved rules. The draft reply calls a record ready only if the rules
+            support it. You edit and send the reply yourself.
+          </p>
+          <p>
+            <strong>Contradictions</strong> compares your records with each other, such as a fire drill with more
+            people than the attendance register shows that day. Each result shows both passages and says whether it
+            was calculated or suggested by AI. A person decides which record is right. No finding changes.
+          </p>
+          <p>
+            In the demo, choose <strong>Download CSV</strong> to inspect the synthetic attendance register.
+            Choose <strong>Add to records</strong>, then <strong>Check records</strong> to compare it with the fire drill log.
+          </p>
         </section>
         <section>
           <h2>Privacy and architecture</h2>
@@ -126,8 +162,8 @@ export default function Docs() {
           </p>
           <p>
             Private uploads accept PDF, Excel (.xlsx), CSV, Markdown or UTF-8 text, up to 1 MB and 100 pages or
-            sheets. Private accounts are provisioned by an administrator. OCR, the FP-Extract fine-tuned
-            extractor and embedding retrieval are planned for the Congress Day release. They are described on
+            sheets. Private accounts are provisioned by an administrator. OCR and the FP-Extract
+            fine-tuned extractor are planned for the Congress Day release. They are described on
             the <Link href="/architecture">AI architecture</Link> page and are not enabled in this version.
           </p>
           <p>

@@ -1,32 +1,62 @@
 'use client';
-import Link from 'next/link';
-import dynamic from 'next/dynamic';
+import { WorkspaceLink } from './workspace-link';
 import { useRef, useState } from 'react';
 import {
   Check,
   ChevronRight,
   CircleHelp,
-  Download,
   FileText,
+  FileCode,
+  FileSpreadsheet,
+  FileType,
+  Table2,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Upload,
   X,
 } from 'lucide-react';
 import { changed, savedBuyers } from '@/lib/run';
-import { Comparison } from './comparison';
+import { Comparison, ComparisonProgress } from './comparison';
 import { api } from '@/lib/api';
-import type { Evidence, Finding, Requirement } from '@/lib/types';
+import type { Citation, Evidence, Finding, Requirement } from '@/lib/types';
 import { useWorkspace } from './workspace-context';
 import { useT, type Key } from '@/lib/i18n';
 import { RuleEditor } from './rule-editor';
-import { OverviewScreen } from './screens/overview-screen';
+import { Inspection } from './inspection';
+import { CompanyRecords } from './screens/overview-screen';
+import { BuyerRequirements } from './screens/buyer-requirements';
+import { Dashboard } from './dashboard';
+import { AskScreen } from './screens/ask-screen';
+import { AssistTabs, assistScreens } from './screens/assist-tabs';
+import { ConflictsScreen } from './screens/conflicts-screen';
+import { RequestScreen } from './screens/request-screen';
+import { ReportsScreen } from './screens/reports-screen';
+import type { Source } from '@/lib/ask';
 import { Empty, StatusBadge } from './ui';
-const Inspection = dynamic(() => import('./inspection').then((m) => m.Inspection), { ssr: false });
-const fileFormat = (name: string) => name.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? 'FILE';
-const hasBangla = (d: Evidence) => d.pages.some((p) => /[\u0980-\u09FF]/.test(p.text));
+const fileIcons: Record<string, typeof FileText> = {
+  pdf: FileText,
+  md: FileCode,
+  markdown: FileCode,
+  xlsx: FileSpreadsheet,
+  csv: Table2,
+  txt: FileType,
+};
+
+function DocumentName({ name }: { name: string }) {
+  const dot = name.lastIndexOf('.');
+  const suffix = dot > 0 ? name.slice(dot) : '';
+  const Icon = fileIcons[suffix.slice(1).toLowerCase()] ?? FileText;
+  return (
+    <>
+      <Icon className="file-icon" size={20} aria-hidden="true" />
+      <strong>
+        <span>{suffix ? name.slice(0, dot) : name}</span>
+        {suffix}
+      </strong>
+    </>
+  );
+}
 
 export function WorkspaceView({ screen }: { screen: string }) {
   const {
@@ -51,19 +81,24 @@ export function WorkspaceView({ screen }: { screen: string }) {
       runId?: string;
       checkIndex?: number;
       finding?: Finding;
+      passage?: Citation;
     } | null>(null),
     [edit, setEdit] = useState<Requirement | null>(null),
     [adding, setAdding] = useState(false),
+    [buyerKey, setBuyerKey] = useState(''),
     [buyerName, setBuyerName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const findings = data.run?.findings || [];
   const pending = findings.filter((f) => !f.review).length;
   const busy = working || localBusy,
     run = data.run,
+    company = screen === 'overview' || screen === 'evidence',
+    showDocuments = company && (screen === 'evidence' || !run),
+    comparing = screen === 'compare' && busy === 'verify',
     buyers = run ? savedBuyers(run) : [],
     changes = changed(data, selectedBuyers, reference);
   const canWrite = data.demo || ['administrator', 'compliance_officer'].includes(data.role);
-  async function action(name: string, fn: () => Promise<unknown>, success: string) {
+  async function action(name: string, fn: () => Promise<unknown>, success = '') {
     setBusy(name);
     setError('');
     setMessage('');
@@ -84,6 +119,10 @@ export function WorkspaceView({ screen }: { screen: string }) {
       document: data.documents.find((d) => d.id === f.document_id),
     });
   }
+  function openSource({ document_id, citation }: Source) {
+    const document = data.documents.find((d) => d.id === document_id);
+    if (document) setSelected({ document, passage: citation });
+  }
   async function upload(file: File) {
     const body = new FormData();
     body.append('file', file);
@@ -97,7 +136,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
   const why = !canWrite
     ? 'Only a writer can start a comparison.'
     : processing
-      ? 'Extraction is in progress. Wait for the vault to finish.'
+      ? 'Wait for document processing to finish.'
       : !eligible.length
         ? 'Add a buyer with a requirement first.'
         : !selectedBuyers.length
@@ -126,14 +165,16 @@ export function WorkspaceView({ screen }: { screen: string }) {
       <div className="page-heading">
         <div>
           <h1>{t(`title.${screen}` as Key)}</h1>
+          {company && !data.demo && <p>{data.name}</p>}
         </div>
         <div className="heading-actions">
-          {screen === 'evidence' && canWrite && !data.demo ? (
+          {showDocuments && canWrite && !data.demo && (
             <button className="button primary" disabled={!!busy} onClick={() => fileRef.current?.click()}>
               <Upload size={17} />
               {busy === 'upload' ? 'Uploading…' : 'Upload evidence'}
             </button>
-          ) : screen === 'buyers' && canWrite ? (
+          )}
+          {screen === 'buyers' && canWrite ? (
             <button className="button primary" onClick={() => setAdding(!adding)}>
               <Plus size={17} />
               Add buyer
@@ -143,28 +184,28 @@ export function WorkspaceView({ screen }: { screen: string }) {
               className="button primary"
               disabled={!!busy || !!why}
               onClick={() =>
-                action(
-                  'verify',
-                  () =>
-                    api('/runs', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        reference_date: reference,
-                        buyer_ids: selectedBuyers,
-                      }),
+                action('verify', () =>
+                  api('/runs', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      reference_date: reference,
+                      buyer_ids: selectedBuyers,
                     }),
-                  'Comparison complete.',
+                  }),
                 )
               }
             >
               <RefreshCw size={16} className={busy === 'verify' ? 'spin' : ''} />
-              {busy === 'verify' ? 'Verifying…' : 'Run comparison'}
+              {comparing ? t('compare.analysis') : t('compare.run')}
             </button>
           ) : (
-            <Link className={run ? 'button secondary' : 'button primary'} href="/workspace/compare">
-              {screen === 'evidence' ? 'Select buyers & compare' : 'Open comparison'}
+            <WorkspaceLink
+              className={run || !data.demo ? 'button secondary' : 'button primary'}
+              href="/workspace/compare"
+            >
+              {t('company.compare')}
               <ChevronRight size={16} />
-            </Link>
+            </WorkspaceLink>
           )}
         </div>
       </div>
@@ -229,36 +270,51 @@ export function WorkspaceView({ screen }: { screen: string }) {
             </label>
           </div>
           {why && <p role="status">{why}</p>}
-          <p className="meta" role="status">
-            {working === 'verify'
-              ? 'Running comparison…'
-              : 'Native text extraction · Deterministic verification'}
-          </p>
+          {comparing && <ComparisonProgress />}
         </>
       )}
-      {run && screen !== 'evidence' && (
-        <div className="run-label">
-          {changes.length > 0 && (
-            <strong role="status">Inputs changed. Run again. {changes.join(' · ')}. </strong>
-          )}
-          <span>
-            {changes.length || working === 'verify' ? 'Previous' : 'Saved'} run {run.id} ·{' '}
-            {run.reference_date} · {buyers.map((b) => b.name).join(', ')}
-          </span>
-        </div>
+      {assistScreens.includes(screen) && <AssistTabs screen={screen} />}
+      {screen === 'ask' && <AskScreen open={openSource} />}
+      {screen === 'request' && <RequestScreen open={openSource} />}
+      {screen === 'conflicts' && <ConflictsScreen open={openSource} />}
+      {company && run && (
+        <nav className="view-switch company-tabs" aria-label={t('nav.overview')}>
+          <WorkspaceLink href="/workspace" aria-current={!showDocuments ? 'page' : undefined}>
+            {t('company.readiness')}
+          </WorkspaceLink>
+          <WorkspaceLink href="/workspace/evidence" aria-current={showDocuments ? 'page' : undefined}>
+            {t('nav.evidence')} <span>{data.documents.length}</span>
+          </WorkspaceLink>
+        </nav>
       )}
-      {!run && ['compare', 'reports', 'reviews'].includes(screen) && (
+      {run &&
+        changes.length > 0 &&
+        !comparing &&
+        ['compare', 'overview', 'reports', 'reviews'].includes(screen) && (
+          <div className="run-label" role="status">
+            <strong>Inputs changed. Run again. {changes.join(' · ')}.</strong>
+            <span>
+              Showing results for {buyers.map((b) => b.name).join(', ')} · {run.reference_date}
+            </span>
+          </div>
+        )}
+      {!run && !comparing && ['compare', 'reports', 'reviews'].includes(screen) && (
         <Empty title="No comparison yet">
           Select buyers and run a comparison to see findings and reports.
         </Empty>
       )}
-      {screen === 'compare' && run && <Comparison key={run.id} run={run} inspect={inspect} />}
-
-      {screen === 'overview' && (
-        <OverviewScreen inspect={inspect} openDocument={(document) => setSelected({ document })} />
+      {screen === 'compare' && run && !comparing && <Comparison key={run.id} run={run} inspect={inspect} />}
+      {screen === 'overview' && run && (
+        <Dashboard
+          run={run}
+          documents={data.documents}
+          inspect={inspect}
+          open={(document) => setSelected({ document })}
+        />
       )}
-      {screen === 'evidence' && (
+      {showDocuments && (
         <>
+          <CompanyRecords />
           <div className="vault-search">
             <label className="search-box">
               <Search size={18} />
@@ -291,13 +347,13 @@ export function WorkspaceView({ screen }: { screen: string }) {
             }}
           >
             <span>
-              {matches.length} of {data.documents.length} records
+              {matches.length} of {data.documents.length} {data.demo ? 'synthetic records' : 'records'}
             </span>
             <span>
               {processing
-                ? 'Extracting native text…'
+                ? 'Processing documents…'
                 : data.demo
-                  ? 'Sample records in PDF, Excel, CSV, Markdown and text. Select one to inspect its source.'
+                  ? null
                   : canWrite
                     ? 'Drop a PDF, Excel, CSV, Markdown or text file here · 1 MB maximum'
                     : 'Read-only evidence access'}
@@ -316,24 +372,10 @@ export function WorkspaceView({ screen }: { screen: string }) {
                 <button
                   className="document-name"
                   aria-label={'Inspect ' + d.name}
+                  title={d.name}
                   onClick={() => setSelected({ document: d })}
                 >
-                  <span className="file-icon">
-                    <FileText size={21} />
-                  </span>
-                  <span>
-                    <strong>{d.name}</strong>
-                    <small>
-                      <span className="format-chip">{fileFormat(d.name)}</span>
-                      {hasBangla(d) && (
-                        <span className="format-chip bangla" lang="bn">
-                          বাংলা
-                        </span>
-                      )}
-                      {d.synthetic ? 'Synthetic record' : 'Uploaded document'} · {(d.size / 1024).toFixed(1)}{' '}
-                      KB
-                    </small>
-                  </span>
+                  <DocumentName name={d.name} />
                 </button>
                 <span className="meta">
                   {String(d.facts.evidence_type || 'Unclassified').replaceAll('_', ' ')}
@@ -380,14 +422,15 @@ export function WorkspaceView({ screen }: { screen: string }) {
                 void action(
                   'buyer',
                   async () => {
-                    await api('/buyers', {
+                    const buyer = await api<{ id: string }>('/buyers', {
                       method: 'POST',
                       body: JSON.stringify({ name: buyerName }),
                     });
+                    setBuyerKey(buyer.id);
                     setAdding(false);
                     setBuyerName('');
                   },
-                  'Buyer added. Define its first requirement below.',
+                  'Buyer added.',
                 );
               }}
             >
@@ -404,76 +447,12 @@ export function WorkspaceView({ screen }: { screen: string }) {
               <button className="button primary" disabled={!!busy}>
                 Create buyer
               </button>
+              <button type="button" className="button secondary" onClick={() => setAdding(false)}>
+                Cancel
+              </button>
             </form>
           )}
-          {data.buyers.map((b) => (
-            <section className="buyer-section" key={b.id}>
-              <div className="buyer-section-heading">
-                <span className="buyer-mark">{b.initials}</span>
-                <div>
-                  <h2>{b.name}</h2>
-                  <span className="meta">
-                    {b.fictional ? 'Fictional demonstration checklist' : 'Workspace checklist'} ·{' '}
-                    {data.requirements.filter((r) => r.buyer_id === b.key).length} requirements
-                  </span>
-                </div>
-                {canWrite && (
-                  <button
-                    className="button secondary"
-                    onClick={() =>
-                      setEdit({
-                        id: 'new',
-                        buyer_id: b.key,
-                        title: '',
-                        text: '',
-                        evidence_type: '',
-                        months: 6,
-                        signatures: [],
-                        scope: 'entire_factory',
-                        mandatory_fields: ['event_date'],
-                        minimum_frequency: null,
-                        minimum_value: null,
-                        period_start: null,
-                        period_end: null,
-                        source_reference: 'User-defined checklist',
-                        version: 1,
-                      })
-                    }
-                  >
-                    <Plus size={16} />
-                    Add requirement
-                  </button>
-                )}
-              </div>
-              <div className="table-panel">
-                {data.requirements
-                  .filter((r) => r.buyer_id === b.key)
-                  .map((r) => (
-                    <div className="requirement-row" key={r.id}>
-                      <div>
-                        <strong>{r.title}</strong>
-                        <p>{r.text}</p>
-                        <div className="constraint-tags">
-                          {r.months && <span>{r.months} months</span>}
-                          {r.days && <span>{r.days} days</span>}
-                          <span>{r.scope.replaceAll('_', ' ')}</span>
-                          {r.signatures.map((s) => (
-                            <span key={s}>{s.replaceAll('_', ' ')} signature</span>
-                          ))}
-                          {r.minimum_frequency !== null && (
-                            <span>Minimum frequency: {r.minimum_frequency}</span>
-                          )}
-                          {r.minimum_value !== null && <span>Threshold: {r.minimum_value}</span>}
-                        </div>
-                      </div>
-                      <button className="button secondary" disabled={!canWrite} onClick={() => setEdit(r)}>
-                        Edit rule <span className="meta">v{r.version}</span>
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            </section>
-          ))}
+          <BuyerRequirements buyerKey={buyerKey} select={setBuyerKey} canWrite={canWrite} edit={setEdit} />
         </>
       )}
       {screen === 'reviews' && run && (
@@ -519,73 +498,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
           </div>
         </>
       )}
-      {screen === 'reports' && run && (
-        <>
-          <div className="notice">
-            <ShieldCheck size={20} />
-            <span>
-              Drafts include unresolved gaps. Every finding must be approved by a reviewer before a final
-              preparation report can be exported.
-            </span>
-          </div>
-          <div className="report-grid">
-            {buyers.map((b) => {
-              const fs = findings.filter((f) => f.requirement.buyer_id === b.key),
-                approved = fs.filter((f) => f.review?.decision === 'approved').length;
-              return (
-                <section className="report-card" key={b.id}>
-                  <div className="report-card-top">
-                    <span className="buyer-mark">{b.initials}</span>
-                    <span className="meta">{b.fictional ? 'Fictional buyer' : 'Buyer report'}</span>
-                  </div>
-                  <h2>{b.name}</h2>
-                  <p>Evidence preparation report</p>
-                  <dl>
-                    <div>
-                      <dt>Supported requirements</dt>
-                      <dd>
-                        {fs.filter((f) => f.status === 'SUPPORTED').length} / {fs.length}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Findings approved</dt>
-                      <dd>
-                        {approved} / {fs.length}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Evaluation date</dt>
-                      <dd>{data.run?.reference_date || 'No run'}</dd>
-                    </div>
-                  </dl>
-                  <div className="report-actions">
-                    <button
-                      className="button primary"
-                      disabled={!data.run || !!busy}
-                      onClick={() => void downloadReport(b.key, false)}
-                    >
-                      <Download size={16} />
-                      Download draft report
-                    </button>
-                    <button
-                      className="button secondary"
-                      disabled={!fs.length || approved !== fs.length || !!busy}
-                      onClick={() => void downloadReport(b.key, true)}
-                    >
-                      Export reviewed report
-                    </button>
-                  </div>
-                  <p className="meta">
-                    {approved < fs.length
-                      ? 'Reviewed export requires approval of all findings.'
-                      : 'Every finding has reviewer approval.'}
-                  </p>
-                </section>
-              );
-            })}
-          </div>
-        </>
-      )}
+      {screen === 'reports' && run && <ReportsScreen run={run} />}
       {selected && (!selected.finding || selected.runId === run?.id) && (
         <Inspection {...selected} onClose={() => setSelected(null)} />
       )}
@@ -611,28 +524,4 @@ export function WorkspaceView({ screen }: { screen: string }) {
       )}
     </main>
   );
-  async function downloadReport(buyer: string, final: boolean) {
-    setError('');
-    setBusy('report');
-    try {
-      const r = await fetch(
-        `/api/runs/${data.run?.id}/report?buyer=${encodeURIComponent(buyer)}&final=${final}`,
-      );
-      if (!r.ok) {
-        const body = (await r.json()) as { detail: string };
-        throw new Error(body.detail);
-      }
-      const url = URL.createObjectURL(await r.blob()),
-        a = document.createElement('a');
-      a.href = url;
-      a.download = `factoryproof-${buyer}-${final ? 'reviewed' : 'draft'}.md`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage('Report downloaded with source citations.');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy('');
-    }
-  }
 }

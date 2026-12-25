@@ -17,14 +17,19 @@ import {
   type Env,
   type Session,
 } from './store';
-import { saveOriginal, readOriginal, MAX_UPLOAD } from './documents';
+import { originalInsert, saveOriginal, readOriginal, MAX_UPLOAD } from './documents';
 import { requirementSchema, runSchema } from './domain';
-import { demoBuyers, demoFiles, demoRules } from './demo';
+import { demoBuyers, demoConflictFile, demoFiles, demoRules } from './demo';
 import { acceptedExtensions, formatFor } from './parsers/formats';
 import type { Buyer, Evidence, Requirement, Workspace } from '../lib/types';
 
+import { ask } from './ai/ask';
+import { crossCheck } from './ai/conflicts';
+import { readRequest } from './ai/request';
+import { MAX_QUESTION, type AiUse } from '../lib/ask';
+import { MAX_REQUEST } from '../lib/assist';
 import { evaluate } from './comparison';
-import { reportFor } from './report';
+import { reportData } from '../lib/report';
 type Bindings = { Bindings: Env; Variables: { session: Session } };
 export const api = new Hono<Bindings>().basePath('/api');
 function fail(status: 400 | 401 | 403 | 404 | 409 | 413 | 429, message: string): never {
@@ -99,28 +104,27 @@ async function issue(c: Context<Bindings>, tenant: string, role: string, user: s
   });
 }
 api.post('/auth/demo', async (c) => {
-  if (!(await allowed(c.env, 'demo:' + (await hash(c.req.header('cf-connecting-ip') || 'local')), 10, 3600)))
-    fail(429, 'Demo creation limit reached. Please try again later.');
   const existing = await session(c.env, getCookie(c, 'fp_session'));
   if (existing?.demo) return c.json({ ok: true });
+  // Local browser tests share one address. The daily creation cap still applies in createDemo.
+  const localPreview =
+    c.env.LOCAL_PREVIEW === 'enabled' &&
+    ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(c.req.url).hostname);
+  if (!localPreview) {
+    const address = await hash(c.req.header('cf-connecting-ip') || 'local');
+    if (!(await allowed(c.env, 'demo:' + address, 10, 3600)))
+      fail(429, 'Demo creation limit reached. Please try again later.');
+  }
   return createDemo(c);
 });
-async function createDemo(c: Parameters<typeof issue>[0]) {
-  if (!(await allowed(c.env, 'demo-global', 100, 86400)))
-    fail(429, 'The free demonstration daily capacity has been reached. Please try tomorrow.');
-  const tenant = 'demo-' + uid();
-  await c.env.DB.prepare('INSERT INTO tenants(id,name,demo,expires_at) VALUES(?,?,1,?)')
-    .bind(tenant, 'Demo Threadworks Ltd.', Math.floor(Date.now() / 1000) + 86400)
-    .run();
-  for (const buyer of demoBuyers) await put(c.env, tenant, buyer.key, 'buyer', buyer);
-  for (const rule of demoRules) await put(c.env, tenant, rule.id, 'requirement', rule);
-  for (const name of demoFiles) {
-    const response = await c.env.ASSETS.fetch(new Request(new URL('/demo/evidence/' + name, c.req.url)));
-    if (!response.ok) throw new Error('Synthetic asset missing');
-    const content = await response.arrayBuffer(),
-      id = uid();
-    await saveOriginal(c.env, tenant, id, content);
-    await put(c.env, tenant, id, 'document', {
+async function demoAsset(c: Context<Bindings>, name: string, folder = 'evidence') {
+  const response = await c.env.ASSETS.fetch(new Request(new URL(`/demo/${folder}/${name}`, c.req.url)));
+  if (!response.ok) throw new Error('Synthetic asset missing');
+  const content = await response.arrayBuffer();
+  return {
+    id: uid(),
+    content,
+    record: {
       name,
       size: content.byteLength,
       version: 1,
@@ -130,9 +134,31 @@ async function createDemo(c: Parameters<typeof issue>[0]) {
       citations: {},
       conflicts: [],
       pages: [],
-    });
-    await c.env.EXTRACTION.send({ tenant, document: id });
-  }
+    },
+  };
+}
+async function createDemo(c: Parameters<typeof issue>[0]) {
+  if (!(await allowed(c.env, 'demo-global', 100, 86400)))
+    fail(429, 'The free demonstration daily capacity has been reached. Please try tomorrow.');
+  const tenant = 'demo-' + uid(),
+    db = c.env.DB,
+    files = await Promise.all(demoFiles.map((name) => demoAsset(c, name)));
+  // One batch instead of a round trip per record. Distinct times keep the records in their listed order.
+  const start = Date.now();
+  let position = 0;
+  const record = (id: string, kind: string, payload: unknown) =>
+    db
+      .prepare('INSERT INTO records(tenant_id,id,kind,payload,created_at) VALUES(?,?,?,?,?)')
+      .bind(tenant, id, kind, JSON.stringify(payload), new Date(start + position++).toISOString());
+  await db.batch([
+    db
+      .prepare('INSERT INTO tenants(id,name,demo,expires_at) VALUES(?,?,1,?)')
+      .bind(tenant, 'Demo Threadworks Ltd.', Math.floor(start / 1000) + 86400),
+    ...demoBuyers.map((buyer) => record(buyer.key, 'buyer', buyer)),
+    ...demoRules.map((rule) => record(rule.id, 'requirement', rule)),
+    ...files.flatMap((f) => [originalInsert(c.env, tenant, f.id, f.content), record(f.id, 'document', f.record)]),
+  ]);
+  await c.env.EXTRACTION.sendBatch(files.map((f) => ({ body: { tenant, document: f.id } })));
   await issue(c, tenant, 'administrator', 'Demo reviewer');
   return c.json({ ok: true }, 201);
 }
@@ -288,6 +314,20 @@ api.post('/documents', async (c) => {
   await audit(c.env, s.tenant_id, 'Document uploaded for extraction');
   return c.json({ id }, 202);
 });
+api.post('/documents/sample', async (c) => {
+  const s = c.get('session');
+  if (!s.demo) fail(403, 'Sample records belong to the synthetic demo only.');
+  if (!(await allowed(c.env, 'upload:' + s.tenant_id, 10, 3600))) fail(429, 'Upload limit reached.');
+  const documents = await list<Evidence>(c.env, s.tenant_id, 'document');
+  if (!documents.some((d) => d.name === demoConflictFile)) {
+    const { id, content, record } = await demoAsset(c, demoConflictFile, 'optional');
+    await saveOriginal(c.env, s.tenant_id, id, content);
+    await put(c.env, s.tenant_id, id, 'document', record);
+    await c.env.EXTRACTION.send({ tenant: s.tenant_id, document: id });
+    await audit(c.env, s.tenant_id, 'Synthetic attendance record added');
+  }
+  return c.json({ ok: true }, 202);
+});
 api.get('/documents/:id/file', async (c) => {
   const s = c.get('session'),
     doc = await get<Evidence>(c.env, s.tenant_id, c.req.param('id'), 'document');
@@ -336,6 +376,62 @@ api.get('/search', async (c) => {
       .filter((r) => r.score > 0 || !terms.length)
       .sort((a, b) => b.score - a.score),
   );
+});
+// Keep provider identifiers internal, including when serving cached answers.
+function publicAnswer<T extends { ai: AiUse }>(answer: T) {
+  if (!answer.ai.model?.startsWith('gpt-')) return answer;
+  return { ...answer, ai: { ...answer.ai, model: 'Primary model' } };
+}
+api.post('/ask', async (c) => {
+  const s = c.get('session');
+  const { question } = z
+    .object({ question: z.string().trim().min(3).max(MAX_QUESTION) })
+    .strict()
+    .parse(await c.req.json());
+  if (
+    !(await allowed(c.env, 'ask:' + s.tenant_id, 40, 3600)) ||
+    !(await allowed(c.env, 'ask-ip:' + (await hash(c.req.header('cf-connecting-ip') || 'local')), 300, 3600))
+  )
+    fail(429, 'Question limit reached. Please try again later.');
+  const answer = await ask(c.env, s, question);
+  // The audit trail records that a question was answered, never its text.
+  await audit(c.env, s.tenant_id, 'Records question answered: ' + answer.mode + (answer.ai.used ? ' with AI' : ''));
+  return c.json(publicAnswer(answer));
+});
+/** Shared by the two assistant tools: a workspace limit, then a wider one per network address. */
+async function assistLimit(c: Context<Bindings>, name: string) {
+  if (
+    !(await allowed(c.env, name + ':' + c.get('session').tenant_id, 20, 3600)) ||
+    !(await allowed(c.env, name + '-ip:' + (await hash(c.req.header('cf-connecting-ip') || 'local')), 150, 3600))
+  )
+    fail(429, 'Assistant limit reached. Please try again later.');
+}
+api.post('/assist/conflicts', async (c) => {
+  const s = c.get('session');
+  const input = z
+    .object({
+      lang: z.enum(['en', 'bn']).default('en'),
+      document_ids: z.array(z.string().min(1).max(100)).min(2).max(100).optional(),
+    })
+    .strict()
+    .parse(await c.req.json());
+  await assistLimit(c, 'conflicts');
+  const result = await crossCheck(c.env, s.tenant_id, input.lang, input.document_ids);
+  await audit(c.env, s.tenant_id, 'Records cross-checked' + (result.ai.used ? ' with AI' : ''));
+  return c.json(publicAnswer(result));
+});
+api.post('/assist/request', async (c) => {
+  const s = c.get('session');
+  const input = z
+    .object({ text: z.string().trim().min(10).max(MAX_REQUEST), buyer: z.string().min(1).max(100).optional() })
+    .strict()
+    .parse(await c.req.json());
+  await assistLimit(c, 'request');
+  const result = await readRequest(c.env, s, input.text, input.buyer);
+  if (!result) fail(404, 'Buyer not found.');
+  // The message itself never enters the audit trail.
+  await audit(c.env, s.tenant_id, 'Buyer request read' + (result.ai.used ? ' with AI' : ''));
+  return c.json(publicAnswer(result));
 });
 api.post('/runs', async (c) => {
   const s = c.get('session');
@@ -403,9 +499,7 @@ api.get('/runs/:id/report', async (c) => {
   const final = c.req.query('final') === 'true';
   if (final && findings.some((f) => f.review?.decision !== 'approved'))
     fail(409, 'All findings need reviewer approval before final export.');
-  const report = reportFor(run, findings, final, !!s.demo, c.req.url);
-  return c.body(report, 200, {
-    'Content-Type': 'text/markdown; charset=utf-8',
-    'Content-Disposition': 'attachment; filename="factoryproof-report.md"',
-  });
+  // The browser draws the PDF from this. The report is never stored.
+  const documents = await list<Evidence>(c.env, s.tenant_id, 'document');
+  return c.json(reportData(run, documents, { buyer, factory: s.name, demo: !!s.demo }));
 });

@@ -1,0 +1,293 @@
+.scene {
+  --cycle: 8s;
+  --move: cubic-bezier(0.77, 0, 0.175, 1);
+  --enter: cubic-bezier(0.23, 1, 0.32, 1);
+  container-type: inline-size;
+  width: min(100%, 602px);
+  margin: 0 auto;
+  text-align: center;
+}
+.diagram {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 600 / 354;
+}
+.diagram::before {
+  content: '';
+  position: absolute;
+  inset: -6% 0 0;
+  background: radial-gradient(#a8beb3 0.9px, transparent 1.2px) center / 18px 18px;
+  mask-image: radial-gradient(ellipse, #0009 24%, transparent 73%);
+}
+.paths {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.input,
+.output {
+  stroke: var(--teal);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 26 320;
+  opacity: 0;
+}
+.output[href='#result-a'] {
+  stroke: #bd8022;
+}
+
+/* The paper faces are the only white surfaces. The diagram sits on the page. */
+.sheet {
+  position: absolute;
+  width: 24%;
+  top: 12%;
+  height: 47%;
+  padding: 2.6cqw;
+  text-align: left;
+  background: linear-gradient(155deg, #fff 62%, #fafbf9);
+  box-shadow: 0 2px 4px #172e380d, 0 10px 25px -8px #183d3429;
+  border-radius: 1cqw;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: rotate(var(--tilt));
+}
+.left {
+  --tilt: -7deg;
+  --merge: translate(127%, -13%) rotate(-13deg);
+  left: 5.66%;
+}
+.right {
+  --tilt: 7deg;
+  --merge: translate(-127%, -13%) rotate(13deg);
+  right: 5.66%;
+}
+.log {
+  top: 4%;
+  left: 36.5%;
+  width: 27%;
+  height: 52%;
+  transform: none;
+  color: var(--ink);
+  box-shadow: 0 2px 5px #172e380a, 0 12px 30px -7px #183d3433;
+}
+.log::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18%;
+  background: linear-gradient(transparent, #55c79c2e 96%, #4bab88 96%);
+  opacity: 0;
+}
+.log:hover {
+  text-decoration: none;
+}
+.log:hover strong,
+.log:focus-visible strong {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 2cqw;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  color: var(--teal);
+}
+.kind svg {
+  width: 3.4cqw;
+  height: 3.4cqw;
+}
+.log .kind {
+  color: #ab4534;
+}
+.log .kind svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  width: 2.8cqw;
+}
+.sheet strong {
+  display: block;
+  font-family: var(--heading);
+  font-size: 2.95cqw;
+  letter-spacing: -0.036em;
+  margin: 1.8cqw 0 1cqw;
+}
+.sheet span {
+  display: inline-block;
+  vertical-align: top;
+  padding: 0.46cqw 0.9cqw;
+  color: var(--teal);
+  background: var(--wash);
+  font-size: 2.5cqw;
+  font-weight: 650;
+}
+.print {
+  display: block;
+  width: 100%;
+  margin-top: 2.2cqw;
+}
+@container (max-width: 440px) {
+  .sheet {
+    font-size: 3cqw;
+    padding: 2.2cqw;
+  }
+  .sheet strong {
+    font-size: 3.5cqw;
+  }
+  .sheet span {
+    font-size: 3cqw;
+  }
+  .kind {
+    font-size: 2.35cqw;
+  }
+  .print {
+    margin-top: 1.6cqw;
+  }
+}
+.hub {
+  position: absolute;
+  top: 75.71%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 10.6%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: #91e3bd;
+  border-radius: 25%;
+  box-shadow: 0 0 0 0.9cqw var(--paper), 0 1.4cqw 3cqw #123e322e;
+}
+.hub svg {
+  width: 62%;
+}
+.hub::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1.4cqw #64b99c;
+  opacity: 0;
+}
+.decisions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 1.5cqw;
+  font-size: clamp(13px, 2.8cqw, 17px);
+}
+.decisions small {
+  margin-top: 2px;
+  font-size: clamp(12px, 2.35cqw, 14px);
+}
+.outcome {
+  margin-top: 1.4cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  font: 750 clamp(16px, 4cqw, 24px)/1.3 var(--heading);
+  letter-spacing: -0.035em;
+  color: var(--amber);
+}
+.outcome svg {
+  width: 1em;
+  height: 1em;
+}
+.decisions > :last-child .outcome {
+  color: var(--teal);
+  animation-delay: 80ms;
+}
+.scene figcaption {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 3cqw;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: clamp(12px, 2.2cqw, 13px);
+}
+.scene button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 50%;
+  color: var(--teal);
+}
+@media (hover: hover) and (pointer: fine) {
+  .scene button:hover {
+    background: var(--wash);
+  }
+}
+
+/* Collect the checklists, compare the dates, then hold both results for reading. */
+@media (prefers-reduced-motion: no-preference) {
+  .left,
+  .right {
+    animation: gather var(--cycle) var(--move) infinite;
+  }
+  .incoming {
+    animation: wires var(--cycle) var(--move) infinite;
+  }
+  .input {
+    animation: collect var(--cycle) linear infinite;
+  }
+  .log::after {
+    animation: scan var(--cycle) linear infinite;
+  }
+  .output {
+    animation: branch var(--cycle) linear infinite;
+  }
+  .hub::before {
+    animation: echo var(--cycle) var(--enter) infinite;
+  }
+  .outcome {
+    animation: result var(--cycle) var(--enter) infinite;
+  }
+  .scene[data-running='false'] *,
+  .scene[data-running='false'] .log::after,
+  .scene[data-running='false'] .hub::before {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene button {
+    display: none;
+  }
+}
+@keyframes gather {
+  0%, 10%, 53%, 100% { transform: rotate(var(--tilt)); }
+  24%, 38% { transform: var(--merge); }
+}
+@keyframes wires {
+  0%, 12%, 53%, 100% { opacity: 1; }
+  16%, 48% { opacity: 0; }
+}
+@keyframes collect {
+  0% { stroke-dashoffset: 26; opacity: 0; }
+  4%, 13% { opacity: 1; }
+  16%, 100% { stroke-dashoffset: -260; opacity: 0; }
+}
+@keyframes scan {
+  0%, 15% { transform: translateY(-90%); opacity: 0; }
+  17%, 23% { opacity: 1; }
+  25%, 100% { transform: translateY(450%); opacity: 0; }
+}
+@keyframes echo {
+  0%, 24% { opacity: 0; transform: scale(0.98); }
+  25% { opacity: 0.48; }
+  38%, 100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes branch {
+  0%, 23% { stroke-dashoffset: 26; opacity: 0; }
+  25%, 32% { opacity: 1; }
+  34%, 100% { stroke-dashoffset: -240; opacity: 0; }
+}
+@keyframes result {
+  0%, 32% { transform: translateY(0.45em); opacity: 0; }
+  39%, 96% { transform: none; opacity: 1; }
+  100% { transform: translateY(-0.15em); opacity: 0; }
+}
