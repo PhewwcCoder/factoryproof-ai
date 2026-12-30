@@ -16,7 +16,7 @@ def verify(req: Requirement, evidence: dict | None, reference: date) -> dict:
 
     def check(rule, status, reason, field=None):
         citation = evidence.get('citations', {}).get(field) if evidence and field else None
-        checks.append(dict(rule=rule, status=status, reason=reason, citation=citation))
+        checks.append({'rule': rule, 'status': status, 'reason': reason, 'citation': citation})
 
     if evidence is None:
         check('evidence', 'MISSING', 'No relevant evidence was found.')
