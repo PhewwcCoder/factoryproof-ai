@@ -3,7 +3,7 @@ import { pdfText } from './pdf';
 import type { Workspace } from '../lib/types';
 
 const state = async (page: Page): Promise<Workspace> => (await page.request.get('/api/workspace')).json();
-const runButton = (p: Page) => p.getByRole('button', { name: /^Run comparison$/i });
+const runButton = (p: Page) => p.getByRole('button', { name: /^(?:Re)?run comparison$/i });
 const row = (page: Page, title: string) => page.locator('.comparison-row').filter({ hasText: title });
 async function compare(page: Page) {
   const old = (await state(page)).run?.id;
@@ -100,6 +100,8 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await edit(page);
   await page.getByRole('checkbox', { name: /Demo Buyer C/ }).uncheck();
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /collection requests/i })).toHaveCount(0);
+  await expect(runButton(page)).toHaveClass(/primary/);
   await expect(row(page, 'Fire drill record')).toContainText('2026-06-26');
   await expect(page.locator('.comparison-summary')).toHaveAttribute('data-run-id', old.id);
   await collect.click();
@@ -107,17 +109,19 @@ test('R01 to R02 preserves the earlier finding and updates the full decision tra
   await expect(page.getByText(/Inputs changed/)).toBeVisible();
   await runButton(page).click();
   await expect(row(page, 'Fire drill record').getByText('Supported', { exact: true })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'View 3 collection requests' })).toBeVisible();
   await expect(page.locator('main')).not.toContainText('Supported by one.');
   await expect(page.locator('.comparison-summary .chart-key li', { hasText: 'Supported' }).locator('b')).toHaveText('5');
-  await expect(page.locator('.panel-toolbar')).toContainText('2 reusable records');
+  await expect(page.getByRole('button', { name: 'Reusable evidence 2' })).toBeVisible();
   const fire = row(page, 'Fire drill record'),
     run = (await state(page)).run!;
   expect(run.id).not.toBe(old.id);
   await expect(fire).toContainText('2026-03-26');
   await expect(fire).toContainText('2025-12-26');
-  await expect(fire.locator('.finding-button').first()).toContainText('v2');
-  await expect(fire.locator('.finding-button').last()).toContainText('v1');
+  await expect(fire.locator('.finding-button').first()).toHaveAccessibleDescription(/A-FIRE-01 · v2/);
+  await expect(fire.locator('.finding-button').last()).toHaveAccessibleDescription(/B-FIRE-01 · v1/);
   await fire.locator('.finding-button').first().click();
+  await expect(page.getByRole('dialog')).toContainText('A-FIRE-01 · Rule v2');
   await expect(page.locator('dialog mark')).toHaveText('Exercise date\n2026-04-26');
   await page.keyboard.press('Escape');
   await collect.click();
@@ -135,7 +139,7 @@ test('R05 changes training, reuse and both scoped reports', async ({ page }) => 
   await expect(training).toContainText('28');
   await expect(training.getByText('Insufficient', { exact: true })).toHaveCount(1);
   await expect(page.locator('.comparison-summary .chart-key li', { hasText: 'Supported' }).locator('b')).toHaveText('3');
-  await expect(page.locator('.panel-toolbar')).toContainText('0 reusable records');
+  await expect(page.getByRole('button', { name: 'Reusable evidence 0' })).toBeVisible();
   await page.getByRole('button', { name: /Reusable evidence/ }).click();
   await expect(page.locator('.comparison-row')).toHaveCount(0);
   await expect(page.getByText('No matching evidence groups')).toBeVisible();

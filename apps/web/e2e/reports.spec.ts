@@ -21,7 +21,8 @@ test('a saved comparison stays when a script cannot load or the visitor leaves a
   await page.locator('.collection-row button').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('link', { name: 'Human review' }).click();
+  await page.getByRole('link', { name: 'Review queue' }).click();
+  await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible();
   await page.locator('.review-row').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -39,8 +40,12 @@ test('reports show gaps, records and steps, and fit a phone', async ({ page }) =
   for (const title of ['What you lack (3)', 'What you have (2)', 'What to do (3)'])
     await expect(first.getByRole('heading', { name: title })).toBeVisible();
   await expect(first).toContainText('Draft: 0 of 5 findings approved.');
+  const queueLinks = page.getByRole('link', { name: 'Open review queue', exact: true });
+  await expect(queueLinks).toHaveCount(3);
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true);
   }
+  await queueLinks.last().click();
+  await expect(page.getByRole('heading', { name: 'Review queue' })).toBeVisible();
 });

@@ -9,6 +9,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { extract } from '../server/extraction';
+import { acceptedExtensions } from '../server/parsers/formats';
+import { uploadAccept } from '../components/file-formats';
 import { asciiDigits, normalizeDate } from '../server/parsers/fields';
 import { csvCells } from '../server/parsers/text';
 import { serialDate } from '../server/parsers/xlsx';
@@ -300,6 +302,9 @@ describe('multi-format and Bangla extraction', () => {
     expect(documents.get('07_ppe_distribution_record.csv')!.facts.value).toBe(64);
     expect(serialDate(46023)).toBe('2026-01-01');
   });
+  it('keeps the supported format list and file picker aligned with the parsers', () => {
+    expect(uploadAccept.split(',').sort()).toEqual(acceptedExtensions.map((ext) => '.' + ext).sort());
+  });
   it('rejects unsupported formats instead of guessing', async () => {
     await expect(extract(new Uint8Array([1, 2]), 'x.docx')).rejects.toThrow('Unsupported file type');
     await expect(extract(new Uint8Array([1, 2]), 'x.xlsx')).rejects.toThrow('valid Excel');
@@ -331,10 +336,20 @@ describe('readiness dashboard', () => {
       ['05_boiler_inspection_certificate.md', 170],
     ]);
     expect([d.expired, d.expiringSoon]).toEqual([1, 0]);
+    expect(d.expiredFiles.map((file) => file.name)).toEqual(['03_electrical_inspection_certificate.pdf']);
+    expect(d.reusedFiles.map((file) => file.name).sort()).toEqual(['01_fire_drill_log.pdf', '02_safety_training_record.pdf']);
     expect(d.matrix[0].cells.every((f) => f === null || f.status !== 'SUPPORTED')).toBe(true);
     expect(d.formats).toEqual(['CSV', 'MD', 'PDF', 'TXT', 'XLSX']);
     expect(d.banglaRecords).toBe(1);
     expect(d.grounded).toBe(100);
+    expect(d.reviewed).toBe(0);
+    const findings = result.findings.map((finding, i) => ({
+      ...finding,
+      review: i < 3
+        ? { decision: ['approved', 'rejected', 'correction_requested'][i], note: 'Checked', reviewer: 'Test', at: '2026-12-26' }
+        : null,
+    }));
+    expect(dashboard({ id: 'r', created_at: '2026-12-26', ...result, findings }, docs).reviewed).toBe(3);
   });
   it('bands scores at fixed thresholds and never divides by zero', () => {
     expect(readiness([])).toBe(0);
