@@ -14,7 +14,7 @@ Open [FactoryProof AI](https://factoryproof-ai.aryan-sharar.workers.dev) and cho
 
 ### 1. Find a factory record
 
-Open **My company → Documents**. Search by filename, record type or passage. Select a file to see its source text or preview the original PDF. A **Ready** file has finished processing. Its contents may still fall short of a buyer’s rules.
+The demo opens in **My company** with eight synthetic documents. Search by filename, record type or passage. Select a file to see its source text or preview the original PDF. A **Ready** file has finished processing. Its contents may still fall short of a buyer’s rules.
 
 ![My company lists eight synthetic files with processing status, type and version](docs/images/documents.png)
 
@@ -39,7 +39,9 @@ Choose **Cross-buyer comparison → Run comparison** with all three buyers selec
 
 ![The comparison chart and fire drill results for three fictional buyers](docs/images/comparison.png)
 
-Select **View checks & source** under Buyer A. Page one identifies 26 April as the exercise date. The six-month window starts on 26 June. That two-month gap explains the result.
+In **Buyer results**, the evidence column shows the shared record date or value once. Each buyer’s cell shows the result and any buyer-specific limit. A dash means that buyer has no rule for the evidence. On phones, only buyers with a rule appear. **Missing** means a rule applies and no matching record was found.
+
+Select the **Fire drill record** result under Buyer A to inspect the full rule, version and source. Page one identifies 26 April as the exercise date. The six-month window starts on 26 June. That two-month gap explains the result.
 
 <details>
 <summary>See the highlighted source and try changing a rule</summary>
@@ -54,7 +56,7 @@ For a different experiment, change Buyer B’s training minimum from 25 to 28. T
 
 ### 4. Collect the missing evidence once
 
-Open **What to collect**. The nine open checks become **six requests**. The existing electrical inspection certificate expired on 30 November. A current certificate with the right sign-off could resolve three checks, one for each buyer. Select a buyer to inspect the exact rule.
+Choose **View 6 collection requests** to jump to **What to collect**. The list groups nine affected checks into **six requests**. The existing electrical inspection certificate expired on 30 November. A current certificate with the right sign-off could resolve three checks, one for each buyer. Select a buyer to inspect the exact rule. After changing the inputs, choose **Rerun comparison** to refresh the results.
 
 ![One electrical certificate request links to three buyer checks](docs/images/collect.png)
 
@@ -62,7 +64,15 @@ A missing record means the workspace lacks evidence. The activity may still have
 
 ### 5. Read the company dashboard
 
-Return to **My company → Readiness**. The dashboard shows document gaps, expiry dates and progress by buyer. The chart counts checks. The **56/100** score gives full credit for supported evidence, half for needs review, a quarter for insufficient evidence and zero for missing evidence. The [formula](apps/web/lib/kpi.ts) rounds `100 × (8 + 6 × 0.25) ÷ 17` to 56.
+Return to **My company → Readiness**. The chart counts checks. The **56/100** score gives full credit for supported evidence, half for inconclusive findings, a quarter for insufficient evidence and zero for missing evidence. The [formula](apps/web/lib/kpi.ts) rounds `100 × (8 + 6 × 0.25) ÷ 17` to 56.
+
+Choose **View 6 collection requests** under the score to open **What to collect**. The summary also links to the relevant files and decisions.
+
+- **Reusable records** lists the two files that support multiple buyers.
+- **1 Expired certificate** opens the electrical inspection certificate at the cited expiry date.
+- **Reviewed** opens the Review queue and counts every recorded decision. Only approvals count toward a reviewed report.
+
+Expand **Requirement × buyer matrix** to inspect a finding and its source.
 
 ![The readiness dashboard separates the weighted score from the number of checks](docs/images/readiness.png)
 
@@ -97,7 +107,9 @@ The counts differ by 21 on 26 April. Open both passages and check who each recor
 
 ## Review and share
 
-Use **Human review** to inspect findings and record reviewer decisions. **Reports** groups supported records, gaps and next steps. Download a PDF for all buyers or one buyer. A single-buyer download contains only that buyer’s requests.
+Use **Review queue** to inspect findings and record reviewer decisions. Its badge counts findings awaiting a decision and disappears when the queue is clear. **Inconclusive** counts only findings the rules could not resolve. The first demo run has 17 pending decisions and zero inconclusive findings.
+
+**Reports** groups supported records, gaps and next steps. Choose **Open review queue** on a draft to review findings. Download a PDF for all buyers or one buyer. A single-buyer download contains only that buyer’s requests.
 
 ![Demo Buyer A’s evidence report with missing items, available records and next steps](docs/images/reports.png)
 
@@ -110,7 +122,9 @@ Use **Human review** to inspect findings and record reviewer decisions. **Report
 
 ## How FactoryProof works
 
-The web app runs on Cloudflare Workers with vinext and Hono. Queues process documents. D1 stores workspace data and private originals as bounded BLOBs. Private accounts accept PDF and text uploads up to 1 MB. Sessions scope access to each workspace. The demo uses expiring sessions, scheduled cleanup and rate limits.
+The web app runs on Cloudflare Workers with vinext and Hono. Queues process documents. D1 stores workspace data and private originals as bounded BLOBs. Sessions scope access to each workspace. The demo uses expiring sessions, scheduled cleanup and rate limits.
+
+**Supported file formats** in Documents lists text-based PDF, XLSX, CSV, Markdown (`.md` or `.markdown`) and TXT. Private workspaces accept files up to 1 MB each. The public demo accepts only the supplied synthetic records.
 
 The app extracts text from supported files and links facts to their source pages. Rules check dates, values, scope and sign-offs. AI can suggest fields for unfamiliar layouts. These records require review. The architecture viewer also shows the planned OCR and fine-tuned extraction stages.
 
