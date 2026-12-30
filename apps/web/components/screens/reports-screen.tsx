@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ChevronRight, Download } from 'lucide-react';
 import { api } from '@/lib/api';
+import { T } from '@/lib/i18n';
 import { reportData, type Report } from '@/lib/report';
 import { STATUS_ORDER } from '@/lib/kpi';
 import { savedBuyers } from '@/lib/run';
@@ -148,7 +149,7 @@ export function ReportsScreen({ run }: { run: Run }) {
               <>
                 Draft: {report.approved} of {report.checked} findings approved.{' '}
                 <WorkspaceLink href="/workspace/reviews">
-                  Open human review <ChevronRight size={14} />
+                  <T k="reports.openReviews" /> <ChevronRight size={14} aria-hidden="true" />
                 </WorkspaceLink>
               </>
             )}

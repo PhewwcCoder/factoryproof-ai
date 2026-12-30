@@ -1,7 +1,17 @@
 import { ChevronRight } from 'lucide-react';
 import type { Buyer, Finding } from '@/lib/types';
 import type { RequestItem } from '@/lib/collection';
+import { useLang, useNum, useT } from '@/lib/i18n';
 import { Empty } from './ui';
+
+function RequestSummary({ items }: { items: RequestItem[] }) {
+  const { lang } = useLang();
+  const n = useNum();
+  const count = items.reduce((sum, item) => sum + item.origins.length, 0);
+  if (lang === 'bn') return `${n(items.length)}টি অনুরোধ · সংশ্লিষ্ট যাচাই ${n(count)}টি`;
+  const requests = `${items.length} request${items.length === 1 ? '' : 's'}`;
+  return `${requests} · ${count} affected check${count === 1 ? '' : 's'}`;
+}
 
 function RequestReasons({ origins }: Pick<RequestItem, 'origins'>) {
   const checks = origins.map(({ finding, index }) => finding.checks[index]);
@@ -28,19 +38,18 @@ export function CollectionList({
   buyers: Buyer[];
   inspect: (f: Finding, index: number) => void;
 }) {
+  const t = useT();
   if (!items.length)
     return (
       <Empty title="No records to collect">
         All checks in this saved run have support. Review the findings before export.
       </Empty>
     );
-  const count = items.reduce((sum, item) => sum + item.origins.length, 0);
   return (
-    <section className="collection" aria-label="What to collect">
+    <section className="collection" aria-label={t('compare.collect')}>
       <header>
         <h2>
-          {items.length} request{items.length === 1 ? '' : 's'} · {count} affected check
-          {count === 1 ? '' : 's'}
+          <RequestSummary items={items} />
         </h2>
         <p>Open a buyer check to see why. Rerun after collecting evidence.</p>
       </header>

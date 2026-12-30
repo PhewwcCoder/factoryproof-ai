@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Check, CircleHelp, FileQuestion, TriangleAlert } from 'lucide-react';
 import type { Status } from '@/lib/types';
+import { T } from '@/lib/i18n';
 export function Brand() {
   return (
     <Link href="/" className="brand" aria-label="FactoryProof home">
@@ -16,12 +17,6 @@ export function Brand() {
     </Link>
   );
 }
-const names: Record<Status, string> = {
-  SUPPORTED: 'Supported',
-  INSUFFICIENT: 'Insufficient',
-  MISSING: 'Missing',
-  NEEDS_REVIEW: 'Needs review',
-};
 const icons = {
   SUPPORTED: Check,
   INSUFFICIENT: TriangleAlert,
@@ -33,7 +28,7 @@ export function StatusBadge({ status }: { status: Status }) {
   return (
     <span className={`status status-${status.toLowerCase()}`}>
       <Icon size={14} aria-hidden="true" />
-      {names[status]}
+      <T k={`status.${status}`} />
     </span>
   );
 }

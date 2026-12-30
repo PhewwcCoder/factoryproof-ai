@@ -1,5 +1,6 @@
 'use client';
-import { ChevronRight, Files, ListChecks, Users } from 'lucide-react';
+import { ChevronRight, ListChecks, Users } from 'lucide-react';
+import { fileFormats } from '../file-formats';
 import { useNum, useT } from '@/lib/i18n';
 import { WorkspaceLink } from '../workspace-link';
 import { useWorkspace } from '../workspace-context';
@@ -10,7 +11,6 @@ export function CompanyRecords() {
   const t = useT(),
     n = useNum();
   const count = (state: string) => data.documents.filter((d) => d.processing_status === state).length;
-  const formats = [...new Set(data.documents.map((d) => d.name.split('.').pop()!.toUpperCase()))].sort();
   return (
     <section className="company-records" aria-label={t('company.processing')}>
       <StatusChart
@@ -20,7 +20,7 @@ export function CompanyRecords() {
           { label: t('company.ready'), count: count('ready'), color: 'var(--fill-supported)' },
           { label: t('company.pending'), count: count('processing'), color: 'var(--fill-needs_review)' },
           {
-            label: t('status.NEEDS_REVIEW'),
+            label: t('company.needsReview'),
             count: count('needs_review'),
             color: 'var(--fill-insufficient)',
           },
@@ -28,13 +28,16 @@ export function CompanyRecords() {
         ]}
       />
       <div className="company-stats">
-        <div>
-          <span>
-            <Files size={17} />
-            {t('dash.formats')}
-          </span>
-          <strong>{n(formats.length)}</strong>
-          <small>{formats.join(' · ')}</small>
+        <div className="supported-formats">
+          <h3 id="supported-formats">{t('dash.formats')}</h3>
+          <ul aria-labelledby="supported-formats">
+            {fileFormats.map(({ label, Icon }) => (
+              <li key={label} data-format={label}>
+                <Icon size={17} aria-hidden="true" />
+                {label}
+              </li>
+            ))}
+          </ul>
         </div>
         <WorkspaceLink href="/workspace/buyers">
           <span>

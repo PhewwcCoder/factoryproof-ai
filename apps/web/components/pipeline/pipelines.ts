@@ -96,7 +96,7 @@ export const pipelines: Pipeline[] = [
         at: [3, 0],
         does: 'Rejects any unprovable value',
         detail:
-          'A value counts only if its quote exists character for character on the cited page. Anything else becomes Needs review, so no hallucinated value can support a finding.',
+          'A value counts only if its quote exists character for character on the cited page. An unverified passage makes the check inconclusive.',
       },
       {
         id: 'rules',

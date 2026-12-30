@@ -76,6 +76,7 @@ export function dashboard(run: Run, documents: Evidence[]) {
   const evaluated = run.findings.filter((f) => f.status !== 'MISSING');
   const grounded = evaluated.filter((f) => decisive(f)?.citation).length;
   const dated = expiries(documents, run.reference_date);
+  const expiredFiles = dated.filter((e) => e.daysLeft < 0).map((e) => e.document);
   const score = readiness(run.findings);
   return {
     score,
@@ -88,9 +89,11 @@ export function dashboard(run: Run, documents: Evidence[]) {
     requests: requests.length,
     affected,
     reused: reused.size,
-    reviewed: run.findings.filter((f) => f.review?.decision === 'approved').length,
+    reusedFiles: documents.filter((doc) => reused.has(doc.id)),
+    reviewed: run.findings.filter((f) => f.review).length,
     grounded: evaluated.length ? Math.round((100 * grounded) / evaluated.length) : 100,
-    expired: dated.filter((e) => e.daysLeft < 0).length,
+    expired: expiredFiles.length,
+    expiredFiles,
     expiringSoon: dated.filter((e) => e.daysLeft >= 0 && e.daysLeft <= 90).length,
     expiries: dated,
     formats: [

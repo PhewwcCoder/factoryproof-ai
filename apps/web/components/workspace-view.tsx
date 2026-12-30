@@ -1,15 +1,11 @@
 'use client';
 import { WorkspaceLink } from './workspace-link';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronRight,
   CircleHelp,
   FileText,
-  FileCode,
-  FileSpreadsheet,
-  FileType,
-  Table2,
   Plus,
   RefreshCw,
   Search,
@@ -18,10 +14,11 @@ import {
 } from 'lucide-react';
 import { changed, savedBuyers } from '@/lib/run';
 import { Comparison, ComparisonProgress } from './comparison';
+import { collect } from '@/lib/collection';
 import { api } from '@/lib/api';
 import type { Citation, Evidence, Finding, Requirement } from '@/lib/types';
 import { useWorkspace } from './workspace-context';
-import { useT, type Key } from '@/lib/i18n';
+import { CollectionActionLabel, useT, type Key } from '@/lib/i18n';
 import { RuleEditor } from './rule-editor';
 import { Inspection } from './inspection';
 import { CompanyRecords } from './screens/overview-screen';
@@ -34,29 +31,7 @@ import { RequestScreen } from './screens/request-screen';
 import { ReportsScreen } from './screens/reports-screen';
 import type { Source } from '@/lib/ask';
 import { Empty, StatusBadge } from './ui';
-const fileIcons: Record<string, typeof FileText> = {
-  pdf: FileText,
-  md: FileCode,
-  markdown: FileCode,
-  xlsx: FileSpreadsheet,
-  csv: Table2,
-  txt: FileType,
-};
-
-function DocumentName({ name }: { name: string }) {
-  const dot = name.lastIndexOf('.');
-  const suffix = dot > 0 ? name.slice(dot) : '';
-  const Icon = fileIcons[suffix.slice(1).toLowerCase()] ?? FileText;
-  return (
-    <>
-      <Icon className="file-icon" size={20} aria-hidden="true" />
-      <strong>
-        <span>{suffix ? name.slice(0, dot) : name}</span>
-        {suffix}
-      </strong>
-    </>
-  );
-}
+import { DocumentName, uploadAccept } from './file-formats';
 
 export function WorkspaceView({ screen }: { screen: string }) {
   const {
@@ -97,6 +72,22 @@ export function WorkspaceView({ screen }: { screen: string }) {
     comparing = screen === 'compare' && busy === 'verify',
     buyers = run ? savedBuyers(run) : [],
     changes = changed(data, selectedBuyers, reference);
+  const collectionTab = useRef<HTMLButtonElement>(null);
+  const requests = useMemo(() => screen === 'compare' && run ? collect(run) : [], [screen, run]);
+  const showRequests = !comparing && !changes.length && requests.length > 0;
+  function openRequests() {
+    const tab = collectionTab.current;
+    if (!tab) return;
+    tab.click();
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: 'start' });
+  }
+  useEffect(() => {
+    if (screen === 'compare' && showRequests && location.hash === '#collect') {
+      openRequests();
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }, [screen, showRequests]);
   const canWrite = data.demo || ['administrator', 'compliance_officer'].includes(data.role);
   async function action(name: string, fn: () => Promise<unknown>, success = '') {
     setBusy(name);
@@ -168,6 +159,12 @@ export function WorkspaceView({ screen }: { screen: string }) {
           {company && !data.demo && <p>{data.name}</p>}
         </div>
         <div className="heading-actions">
+          {showRequests && (
+            <button className="button primary" onClick={openRequests}>
+              <CollectionActionLabel count={requests.length} />
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
           {showDocuments && canWrite && !data.demo && (
             <button className="button primary" disabled={!!busy} onClick={() => fileRef.current?.click()}>
               <Upload size={17} />
@@ -181,7 +178,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
             </button>
           ) : screen === 'compare' ? (
             <button
-              className="button primary"
+              className={showRequests ? 'button secondary' : 'button primary'}
               disabled={!!busy || !!why}
               onClick={() =>
                 action('verify', () =>
@@ -196,7 +193,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
               }
             >
               <RefreshCw size={16} className={busy === 'verify' ? 'spin' : ''} />
-              {comparing ? t('compare.analysis') : t('compare.run')}
+              {comparing ? t('compare.analysis') : run ? t('compare.rerun') : t('compare.run')}
             </button>
           ) : (
             <WorkspaceLink
@@ -212,7 +209,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
       <input
         ref={fileRef}
         type="file"
-        accept=".pdf,.xlsx,.csv,.md,.markdown,.txt"
+        accept={uploadAccept}
         hidden
         aria-label="Upload evidence file"
         onChange={(e) => {
@@ -303,13 +300,16 @@ export function WorkspaceView({ screen }: { screen: string }) {
           Select buyers and run a comparison to see findings and reports.
         </Empty>
       )}
-      {screen === 'compare' && run && !comparing && <Comparison key={run.id} run={run} inspect={inspect} />}
+      {screen === 'compare' && run && !comparing && (
+        <Comparison key={run.id} run={run} items={requests} collectionTab={collectionTab} inspect={inspect} />
+      )}
       {screen === 'overview' && run && (
         <Dashboard
           run={run}
+          current={!changes.length}
           documents={data.documents}
           inspect={inspect}
-          open={(document) => setSelected({ document })}
+          open={(document, passage) => setSelected({ document, passage })}
         />
       )}
       {showDocuments && (
@@ -331,7 +331,7 @@ export function WorkspaceView({ screen }: { screen: string }) {
               <select value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="all">All documents</option>
                 <option value="ready">Ready</option>
-                <option value="needs_review">Needs review</option>
+                <option value="needs_review">{t('company.needsReview')}</option>
                 <option value="processing">Processing</option>
                 <option value="error">Error</option>
               </select>

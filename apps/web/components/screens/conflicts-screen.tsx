@@ -104,7 +104,7 @@ export function ConflictsScreen({ open }: { open: (source: Source) => void }) {
                       ? t('company.pending')
                       : attendance.processing_status === 'error'
                         ? t('company.error')
-                        : t('status.NEEDS_REVIEW')}
+                        : t('company.needsReview')}
                 </span>
               ) : (
                 <button

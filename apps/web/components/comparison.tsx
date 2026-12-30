@@ -1,12 +1,12 @@
-import { collect } from '@/lib/collection';
+import type { RequestItem } from '@/lib/collection';
 import { CollectionList } from './collection-list';
 import { FileText, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import type { Finding, Run } from '@/lib/types';
 import { summary, savedBuyers, decisive } from '@/lib/run';
 import { Empty, StatusBadge } from './ui';
 import { ResultsChart } from './status-chart';
-import { useNum, useT } from '@/lib/i18n';
+import { useLang, useNum, useT } from '@/lib/i18n';
 
 export function ComparisonProgress() {
   const t = useT();
@@ -47,45 +47,53 @@ function ComparisonSummary({ run, counts }: { run: Run; counts: ReturnType<typeo
     </section>
   );
 }
-export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, index?: number) => void }) {
+export function Comparison({ run, items, collectionTab, inspect }: {
+  run: Run;
+  items: RequestItem[];
+  collectionTab: Ref<HTMLButtonElement>;
+  inspect: (f: Finding, index?: number) => void;
+}) {
   const [collecting, setCollecting] = useState(false);
-  const items = collect(run);
-  const [filter, setFilter] = useState('All groups');
+  const { lang } = useLang();
+  const t = useT(), n = useNum();
+  const [filter, setFilter] = useState<'all' | 'attention' | 'reusable'>('all');
   const { groups, reused, counts } = summary(run.findings),
     buyers = savedBuyers(run);
-  const rows = [...groups].filter(([, fs]) =>
-    filter === 'Needs attention'
-      ? fs.some((f) => f.status !== 'SUPPORTED')
-      : filter === 'Reusable evidence'
-        ? fs.some((f) => f.status === 'SUPPORTED' && f.document_id && reused.has(f.document_id))
-        : true,
-  );
+  const all = [...groups];
+  const attention = all.filter(([, fs]) => fs.some((f) => f.status !== 'SUPPORTED'));
+  const rows = filter === 'attention' ? attention : filter === 'reusable'
+    ? all.filter(([, fs]) => fs.some((f) => f.status === 'SUPPORTED' && f.document_id && reused.has(f.document_id)))
+    : all;
+  const filters = [
+    ['all', t('compare.all'), t('compare.allShort'), groups.size],
+    ['attention', t('compare.attention'), t('compare.attentionShort'), attention.length],
+    ['reusable', t('compare.reusable'), t('compare.reusableShort'), reused.size],
+  ] as const;
   return (
     <>
       <ComparisonSummary run={run} counts={counts} />
-      <div className="view-switch" role="group" aria-label="Comparison view">
-        <button aria-pressed={!collecting} onClick={() => setCollecting(false)}>
-          Buyer results
-        </button>
-        <button aria-pressed={collecting} onClick={() => setCollecting(true)}>
-          What to collect <span>{items.length}</span>
-        </button>
-      </div>
-      {collecting && <CollectionList items={items} buyers={buyers} inspect={inspect} />}
-      <div hidden={collecting} className="buyer-results">
-        <div className="panel-toolbar">
-          <small>
-            {groups.size} evidence group{groups.size === 1 ? '' : 's'} · {reused.size} reusable record
-            {reused.size === 1 ? '' : 's'}
-          </small>
-          <div className="segmented" aria-label="Finding filter">
-            {['All groups', 'Needs attention', 'Reusable evidence'].map((name) => (
-              <button key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>
-                {name}
+      <div className="panel-toolbar comparison-toolbar">
+        <div className="view-switch" role="group" aria-label={t('compare.view')}>
+          <button aria-pressed={!collecting} onClick={() => setCollecting(false)}>
+            {t('compare.buyers')}
+          </button>
+          <button ref={collectionTab} aria-pressed={collecting} onClick={() => setCollecting(true)}>
+            {t('compare.collect')} <span>{n(items.length)}</span>
+          </button>
+        </div>
+        {!collecting && (
+          <div className="result-filters" role="group" aria-label={t('compare.filters')}>
+            {filters.map(([key, label, short, count]) => (
+              <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                <span className="filter-full">{label}</span><span className="filter-short">{short}</span>{' '}
+                <span className="filter-count">{n(count)}</span>
               </button>
             ))}
           </div>
-        </div>
+        )}
+      </div>
+      {collecting && <CollectionList items={items} buyers={buyers} inspect={inspect} />}
+      <div hidden={collecting} className="buyer-results">
         {!rows.length ? (
           <Empty title="No matching evidence groups">Choose All groups to see every finding.</Empty>
         ) : (
@@ -97,70 +105,112 @@ export function Comparison({ run, inspect }: { run: Run; inspect: (f: Finding, i
             style={{ '--buyers': buyers.length } as React.CSSProperties}
           >
             <div className="comparison-header">
-              <span>Evidence</span>
+              <span>{t('compare.evidence')}</span>
               {buyers.map((b) => (
                 <div key={b.key}>
                   <strong>{b.name}</strong>
                 </div>
               ))}
             </div>
-            {rows.map(([type, fs]) => (
-              <div className="comparison-row" key={type}>
-                <div className="requirement-cell">
-                  <FileText size={19} />
-                  <div>
-                    <strong>
-                      {new Set(fs.map((f) => f.requirement.title)).size === 1
-                        ? fs[0].requirement.title
-                        : type.replaceAll('_', ' ')}
-                    </strong>
-                    <small>
-                      {fs.filter((f) => f.status === 'SUPPORTED').length} of {fs.length} supported
-                    </small>
+            {rows.map(([type, fs]) => {
+              const title = fs.every((f) => f.requirement.title === fs[0].requirement.title)
+                ? fs[0].requirement.title : type.replaceAll('_', ' ');
+              const details = fs.map((finding) => ({ finding, ...resultDetail(finding, lang === 'bn', n) }));
+              const shared = details[0].fact && fs[0].document_id && details.every(({ finding, fact }) =>
+                finding.document_id === fs[0].document_id && fact === details[0].fact
+              ) ? details[0].fact : null;
+              return (
+                <div className="comparison-row" key={type}>
+                  <div className="requirement-cell">
+                    <strong>{title}</strong>
+                    {shared && <small>{shared}</small>}
                   </div>
+                  {buyers.map((b) => {
+                    const cells = details.filter(({ finding }) => finding.requirement.buyer_id === b.key);
+                    if (!cells.length) return (
+                      <div className="no-rule" key={b.key} title={t('dash.none')}>
+                        <span role="img" aria-label={`${b.name} · ${title} · ${t('dash.none')}`}>—</span>
+                      </div>
+                    );
+                    return (
+                      <div className="result-cell" key={b.key}>
+                        {cells.map(({ finding: f, fact, reason }) => (
+                          <Result key={f.id} f={f} buyer={b.name} open={() => inspect(f)}
+                            detail={[!shared && fact, reason].filter(Boolean).join(' · ')}
+                            showRule={cells.length > 1} />
+                        ))}
+                      </div>
+                    );
+                  })}
                 </div>
-                {buyers.map((b) => {
-                  const cells = fs.filter((f) => f.requirement.buyer_id === b.key);
-                  return (
-                    <div className="result-cell" key={b.key}>
-                      {cells.length ? (
-                        cells.map((f) => <Result key={f.id} f={f} buyer={b.name} open={() => inspect(f)} />)
-                      ) : (
-                        <span className="meta">{b.name} · No rule</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
     </>
   );
 }
-function Result({ f, buyer, open }: { f: Finding; buyer: string; open: () => void }) {
-  const c = decisive(f),
-    r = f.requirement;
+// Condense only known saved wording. The original check and source stay in inspection.
+function resultDetail(f: Finding, bn: boolean, n: (value: string) => string): { fact?: string; reason?: string } {
+  const check = decisive(f);
+  const reason = check?.reason ?? f.requirement.text;
+  if (check?.rule === 'evidence' && f.status === 'MISSING') return {};
+  if (!check?.citation) return { reason };
+  if (check.rule === 'date_window') {
+    const range = reason.match(/^(\d{4}-\d\d-\d\d) (?:falls within|is outside) the (\d+)-month window \(from (\d{4}-\d\d-\d\d)\)\.$/);
+    if (range) return {
+      fact: bn ? `নথির তারিখ ${range[1]}` : `Recorded ${range[1]}`,
+      reason: bn ? `${range[3]} থেকে ${n(range[2])} মাস` : `${range[2]}-month window from ${range[3]}`,
+    };
+    const age = reason.match(/^(\d{4}-\d\d-\d\d) is (\d+) days old; maximum (\d+) days\.$/);
+    if (age) return { reason: bn
+      ? `${n(age[2])} দিন আগে · সর্বোচ্চ ${n(age[3])} দিন`
+      : `${age[2]} days old · ${age[3]}-day limit` };
+  }
+  if (check.rule === 'value') {
+    const value = reason.match(/^Recorded value: ([\d.-]+); required at least ([\d.-]+)\.$/);
+    if (value) return {
+      fact: bn ? `নথিভুক্ত ${n(value[1])}` : `${value[1]} recorded`,
+      reason: bn ? `ন্যূনতম ${n(value[2])}` : `Minimum ${value[2]}`,
+    };
+  }
+  if (check.rule === 'expiry') {
+    const dates = reason.match(/^Valid until (\d{4}-\d\d-\d\d); assessed on (\d{4}-\d\d-\d\d)\.$/);
+    if (dates) return { fact: bn ? `মেয়াদ শেষ ${dates[1]}` : `Valid until ${dates[1]}` };
+  }
+  if (check.rule === 'period_start' || check.rule === 'period_end') {
+    const period = reason.match(/^Recorded period_(start|end): (\d{4}-\d\d-\d\d); required (\d{4}-\d\d-\d\d)\.$/);
+    if (period) return {
+      fact: bn ? `${period[1] === 'start' ? 'শুরু' : 'শেষ'} ${period[2]}` : `Period ${period[1]} ${period[2]}`,
+      reason: period[2] === period[3] ? undefined : (bn ? `প্রয়োজন ${period[3]}` : `Required ${period[3]}`),
+    };
+  }
+  return { reason };
+}
+
+function Result({ f, buyer, open, detail, showRule }: {
+  f: Finding; buyer: string; open: () => void; detail: string; showRule: boolean;
+}) {
+  const t = useT();
+  const action = t(f.document_id ? 'compare.inspect' : 'compare.inspectMissing');
+  const r = f.requirement;
+  const rule = `${r.id} · v${r.version}`;
   return (
-    <button className="finding-button" aria-describedby={'buyer-' + f.id} onClick={open}>
+    <button className="finding-button" aria-haspopup="dialog" title={`${action} · ${rule}`} aria-describedby={'buyer-' + f.id} onClick={open}>
       <span hidden id={'buyer-' + f.id}>
-        {buyer} · {r.title}
+        {buyer} · {r.title} · {rule} · {action}
       </span>
       <span className="mobile-buyer">{buyer}</span>
       <StatusBadge status={f.status} />
-      <span className="constraint">
-        {r.id} · v{r.version}
-      </span>
-      <span className="reason">
-        {(c?.reason ?? r.text)
+      {f.review && <span className="finding-reviewed">{t('dash.reviewed')}</span>}
+      <ChevronRight className="result-chevron" size={16} aria-hidden="true" />
+      {showRule && <span className="meta">{rule}</span>}
+      {detail && <span className="reason">
+        {detail
           .split(/(\d{4}-\d{2}-\d{2})/g)
           .map((part, i) => (i % 2 ? <time key={i}>{part}</time> : part))}
-      </span>
-      <span className="finding-link">
-        {f.review ? 'Reviewed' : 'View checks & source'}
-        <ChevronRight size={14} />
-      </span>
+      </span>}
     </button>
   );
 }

@@ -33,10 +33,10 @@ export default function Docs() {
             <li>Open the fire drill record and inspect its original PDF and extracted passages.</li>
             <li>Select the three fictional buyers in Cross-buyer comparison, then choose Run comparison. In My company, switch between Readiness and Documents to see the latest results or inspect a file.</li>
             <li>
-              Select View checks &amp; source to see the filename, page and highlighted passage. Missing records show the buyer clause.
+              Select a buyer result to see the filename, page and highlighted passage. Missing records show the buyer clause.
             </li>
             <li>
-              Open What to collect. Follow both checks in the shared wage request back to the same reporting
+              Choose View 6 collection requests. Follow both checks in the shared wage request back to the same reporting
               period. Edit Buyer A’s drill wording and window to nine calendar months, confirm the preview and
               save. The previous run stays visible until you rerun.
             </li>
@@ -95,10 +95,13 @@ export default function Docs() {
               <strong>Missing:</strong> no matching evidence document was found.
             </li>
             <li>
-              <strong>Needs review:</strong> incomplete extraction, missing facts, conflicts, invalid
+              <strong>Inconclusive:</strong> incomplete extraction, missing facts, conflicts, invalid
               chronology, or unverified source passages.
             </li>
           </ul>
+          <p>
+            The Review queue counts all findings awaiting a human decision, including supported findings.
+          </p>
         </section>
         <section>
           <h2>Ask records</h2>

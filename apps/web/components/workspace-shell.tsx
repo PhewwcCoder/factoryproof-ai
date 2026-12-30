@@ -17,21 +17,22 @@ import { useState, useRef } from 'react';
 import { Brand } from './ui';
 import { useWorkspace } from './workspace-context';
 import { api } from '@/lib/api';
-import { LangToggle, useT } from '@/lib/i18n';
+import { LangToggle, useNum, useT } from '@/lib/i18n';
 // The assistant is one destination with three tools; its tabs are links to the other two.
 const assistant = ['/workspace/ask', '/workspace/request', '/workspace/conflicts'];
 const routes = [
   { href: '/workspace', name: 'nav.overview', icon: Building2 },
   { href: '/workspace/buyers', name: 'nav.buyers', icon: Users },
   { href: '/workspace/compare', name: 'nav.compare', icon: GitCompareArrows },
-  { href: '/workspace/ask', name: 'nav.ask', icon: MessageCircleQuestion },
   { href: '/workspace/reviews', name: 'nav.reviews', icon: ClipboardCheck },
   { href: '/workspace/reports', name: 'nav.reports', icon: ReceiptText },
+  { href: '/workspace/ask', name: 'nav.ask', icon: MessageCircleQuestion },
 ] as const;
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     { data, busy, mutate, blocked } = useWorkspace(),
-    t = useT();
+    t = useT(),
+    n = useNum();
   const [menu, setMenu] = useState(false),
     [error, setError] = useState(''),
     [resetting, setResetting] = useState(false);
@@ -83,6 +84,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 <WorkspaceLink
                   key={href}
                   href={href}
+                  className={name === 'nav.ask' ? 'assistant-link' : undefined}
                   onClick={() => setMenu(false)}
                   aria-current={
                     path === href ||
@@ -92,7 +94,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                 >
                   <Icon size={17} />
                   {t(name)}
-                  {href.endsWith('reviews') && pending > 0 && <small>{pending}</small>}
+                  {name === 'nav.reviews' && pending > 0 && <small className="review-count">{n(pending)}</small>}
                 </WorkspaceLink>
               ))}
             </nav>

@@ -1,9 +1,10 @@
 'use client';
-import { Check, CircleHelp, FileQuestion, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, FileQuestion, TriangleAlert } from 'lucide-react';
 import { BANDS, SCORE_WEIGHTS, STATUS_ORDER, dashboard, daysBetween } from '@/lib/kpi';
-import { useNum, useT, type Key } from '@/lib/i18n';
-import type { Evidence, Finding, Run, Status } from '@/lib/types';
+import { CollectionActionLabel, useNum, useT, type Key } from '@/lib/i18n';
+import type { Citation, Evidence, Finding, Run, Status } from '@/lib/types';
 import { ResultsChart } from './status-chart';
+import { WorkspaceLink } from './workspace-link';
 
 const icons = {
   SUPPORTED: Check,
@@ -22,34 +23,51 @@ function StatusMark({ status, label }: { status: Status; label?: boolean }) {
   );
 }
 
+function FileFact({ count, label, files, open }: {
+  count: number;
+  label: string;
+  files: Evidence[];
+  open: (file: Evidence) => void;
+}) {
+  const n = useNum();
+  const text = <span><strong>{n(count)}</strong> {label}</span>;
+  if (!count || files.length !== count) return <span className="fact-row">{text}</span>;
+  if (count === 1) return (
+    <button className="fact-row" aria-haspopup="dialog" title={files[0].name} onClick={() => open(files[0])}>
+      {text}<ChevronRight size={16} aria-hidden="true" />
+    </button>
+  );
+  return (
+    <details>
+      <summary className="fact-row">{text}<ChevronDown size={16} aria-hidden="true" /></summary>
+      {files.map((file) => (
+        <button key={file.id} className="fact-row fact-file" aria-haspopup="dialog" onClick={() => open(file)}>
+          <span>{file.name}</span><ChevronRight size={16} aria-hidden="true" />
+        </button>
+      ))}
+    </details>
+  );
+}
+
 export function Dashboard({
   run,
+  current,
   documents,
   inspect,
   open,
 }: {
   run: Run;
+  current: boolean;
   documents: Evidence[];
   inspect: (f: Finding) => void;
-  open: (d: Evidence) => void;
+  open: (d: Evidence, passage?: Citation) => void;
 }) {
   const t = useT(),
     n = useNum();
   const d = dashboard(run, documents);
-  const tiles: { label: Key; value: string; note?: string }[] = [
-    {
-      label: 'dash.requests',
-      value: n(d.requests),
-      note: `${t('dash.requestsNote')} ${n(d.affected)} ${t('dash.affected')}`,
-    },
-    { label: 'dash.reused', value: n(d.reused), note: t('dash.reusedNote') },
-    {
-      label: 'dash.expiry',
-      value: `${n(d.expired)} / ${n(d.expiringSoon)}`,
-      note: `${t('dash.expired')} / ${t('dash.dueSoon')}`,
-    },
-    { label: 'dash.reviewed', value: `${n(d.reviewed)} / ${n(d.checked)}` },
-  ];
+  const openCertificate = (file: Evidence) => open(file, file.citations.expiry_date);
+  const requestText = <span><strong>{n(d.requests)}</strong> {t(d.requests === 1 ? 'dash.request' : 'dash.requests')}</span>;
+  const progress = t('dash.progress').replace('{done}', n(d.reviewed)).replace('{total}', n(d.checked));
   // One shared time scale for the validity chart: earliest issue date to the later of last expiry or +90 days.
   const starts = d.expiries.map((e) => e.issued ?? e.expires);
   const lo = [...starts, run.reference_date].sort()[0];
@@ -66,23 +84,40 @@ export function Dashboard({
             <strong>{n(d.score)}</strong>
             <span>/ {n(100)}</span>
           </p>
-          <p className="score-band">{t(`band.${d.band.label}` as Key)}</p>
-          <small>
-            {t('dash.asOf')} {run.reference_date}
-          </small>
+          <p className="score-date">
+            {t('dash.asOf')} <time dateTime={run.reference_date}>{run.reference_date}</time>
+          </p>
+          {current && d.requests > 0 && (
+            <WorkspaceLink href="/workspace/compare#collect" className="score-requests">
+              <CollectionActionLabel count={d.requests} />
+              <ArrowRight size={16} aria-hidden="true" />
+            </WorkspaceLink>
+          )}
         </article>
         <ResultsChart counts={d.counts} />
-        <dl className="kpi-grid">
-          {tiles.map((tile) => (
-            <div key={tile.label} className="kpi">
-              <dt>{t(tile.label)}</dt>
-              <dd>
-                <strong>{tile.value}</strong>
-                {tile.note && <small>{tile.note}</small>}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <ul className="readiness-facts">
+          <li>
+            {current && d.requests > 0 ? (
+              <WorkspaceLink href="/workspace/compare#collect" className="fact-row">
+                {requestText}<ChevronRight size={16} aria-hidden="true" />
+              </WorkspaceLink>
+            ) : <span className="fact-row">{requestText}</span>}
+          </li>
+          <li>
+            <FileFact count={d.reused} files={current ? d.reusedFiles : []} open={open}
+              label={t(d.reused === 1 ? 'dash.reusedOne' : 'dash.reused')} />
+          </li>
+          <li>
+            <FileFact count={d.expired} files={d.expiredFiles} open={openCertificate}
+              label={t(d.expired === 1 ? 'dash.expiryOne' : 'dash.expiry')} />
+          </li>
+          <li>
+            <WorkspaceLink href="/workspace/reviews" className="fact-row">
+              <span><strong>{progress}</strong> {t('dash.reviewed')}</span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </WorkspaceLink>
+          </li>
+        </ul>
       </div>
 
       <div className="dash-grid">
@@ -100,9 +135,7 @@ export function Dashboard({
             <div className="buyer-bar" key={b.buyer.key}>
               <div className="buyer-bar-head">
                 <strong>{b.buyer.name}</strong>
-                <span>
-                  <b>{n(b.score)}</b> · {t(`band.${b.band.label}` as Key)}
-                </span>
+                <b>{n(b.score)}</b>
               </div>
               <div
                 className="stack"
@@ -126,16 +159,18 @@ export function Dashboard({
 
         <section className="table-panel dash-panel">
           <h3>{t('dash.timeline')}</h3>
-          <p className="meta">
-            {t('dash.timelineNote')} ({run.reference_date})
-          </p>
           {d.expiries.length === 0 && <p className="notice">{t('dash.noExpiry')}</p>}
-          <div className="validity">
+          <div className="validity" style={{ '--assessment': `${x(run.reference_date)}%` } as React.CSSProperties}>
+            {d.expiries.length > 0 && (
+              <div className="validity-marker">
+                <span>{t('dash.asOf')} <time dateTime={run.reference_date}>{run.reference_date}</time></span>
+              </div>
+            )}
             {d.expiries.map((e) => (
               <button
                 key={e.document.id}
                 className="validity-row"
-                onClick={() => open(e.document)}
+                onClick={() => openCertificate(e.document)}
                 title={`${e.document.name}: ${e.issued ?? '?'} → ${e.expires}`}
               >
                 <span className="validity-name">
@@ -149,11 +184,7 @@ export function Dashboard({
                       width: `${Math.max(1.5, x(e.expires) - x(e.issued ?? e.expires))}%`,
                     }}
                   />
-                  <i
-                    className="today-tick"
-                    style={{ left: `${x(run.reference_date)}%` }}
-                    aria-hidden="true"
-                  />
+                  <i className="today-tick" aria-hidden="true" />
                 </span>
                 <span className="validity-days">
                   {e.daysLeft < 0
@@ -166,12 +197,12 @@ export function Dashboard({
         </section>
       </div>
 
-      <section className="table-panel dash-panel">
-        <div className="panel-title">
+      <details className="table-panel matrix-panel">
+        <summary>
           <h3>{t('dash.matrix')}</h3>
-          <span className="meta">{t('dash.matrixNote')}</span>
-        </div>
-        <div className="matrix-scroll">
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        <div className="matrix-scroll" role="region" aria-label={t('dash.matrix')} tabIndex={0}>
           <table className="matrix">
             <thead>
               <tr>
@@ -192,6 +223,7 @@ export function Dashboard({
                       {f ? (
                         <button
                           className="matrix-cell"
+                          aria-haspopup="dialog"
                           onClick={() => inspect(f)}
                           aria-label={`${row.title}, ${d.buyers[i].name}: ${t(`status.${f.status}` as Key)}`}
                         >
@@ -207,26 +239,26 @@ export function Dashboard({
             </tbody>
           </table>
         </div>
-        <details className="score-method">
-          <summary>{t('dash.how')}</summary>
-          <p>{t('dash.scoreNote')}</p>
-          <p>
-            {t('dash.grounded')}: {n(d.grounded)}% · {t('dash.groundedNote')}
-          </p>
-          <p>
-            Each buyer check earns{' '}
-            {STATUS_ORDER.map((s, i) => (
-              <span key={s}>
-                {i ? ', ' : ''}
-                {t(`status.${s}` as Key)} {SCORE_WEIGHTS[s] * 100}%
-              </span>
-            ))}
-            . The score is the average across checks, and bands are{' '}
-            {BANDS.map((b) => `${b.label} ≥ ${b.min}`).join(', ')}. Statuses come from the deterministic rules
-            engine, never from a model, and only a human reviewer can approve a finding for export.
-          </p>
-        </details>
-      </section>
+      </details>
+      <details className="score-method">
+        <summary>{t('dash.how')}</summary>
+        <p>{t('dash.scoreNote')}</p>
+        <p>
+          {t('dash.grounded')}: {n(d.grounded)}% · {t('dash.groundedNote')}
+        </p>
+        <p>
+          Each buyer check earns{' '}
+          {STATUS_ORDER.map((s, i) => (
+            <span key={s}>
+              {i ? ', ' : ''}
+              {t(`status.${s}` as Key)} {SCORE_WEIGHTS[s] * 100}%
+            </span>
+          ))}
+          . The score is the average across checks, and bands are{' '}
+          {BANDS.map((b) => `${b.label} ≥ ${b.min}`).join(', ')}. Statuses come from the deterministic rules
+          engine, never from a model, and only a human reviewer can approve a finding for export.
+        </p>
+      </details>
     </section>
   );
 }
