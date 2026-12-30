@@ -6,7 +6,7 @@ Factory officers compare the same record across buyers, inspect source text, the
 
 - Use the F and check mark with a Manrope wordmark. On paper the mark uses teal. On the navy workspace header it uses mint.
 - A static lilac, warm gold and mint gradient fades into the upper-right corner of the homepage. The navy workspace header uses a darker version. Keep charts, tables, source documents and status colors independent of this decoration. At 620px and below, place the homepage language switch beside the logo and the links on the next row.
-- Shared tokens live in apps/web/app/globals.css. Paper #f6f7f3, ink #172e38, teal #206657, muted text #50656c, border #d7dfda, pale teal #e6f1eb, amber #84530d on #fff2d5. Missing records use dark rust on peach. Each result has an icon and text.
+- Shared tokens live in `apps/web/app/styles/base.css`. Keep the ordered imports in `apps/web/app/globals.css` when editing feature styles. Paper #f6f7f3, ink #172e38, teal #206657, muted text #50656c, border #d7dfda, pale teal #e6f1eb, amber #84530d on #fff2d5. Missing records use dark rust on peach. Each result has an icon and text.
 - Local Manrope headings and DM Sans body, tabular numbers, unbroken ISO dates in reasons and wrapping filenames. Body 16px, working text 15px, compact metadata 13px. Labels stay visible outside inputs. Control radius 6px, panels 8px and dialogs 10px.
 - Landing shows an illustrative drill on one time axis from 26 December 2025 through 26 December 2026. The drill falls 121 days into that year. A’s cutoff falls 182 days in. The original synthetic PDF opens from its title. The illustration is independent of workspace state.
 

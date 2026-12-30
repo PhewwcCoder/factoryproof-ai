@@ -6,7 +6,7 @@
 
 FactoryProof helps garment factories check Bangla and English records against buyer checklists, trace each finding to its source and prepare a reply. **All demo records are synthetic and the buyers are fictional.** Results describe the available evidence. FactoryProof does not certify compliance.
 
-[Run locally](#run-locally) · [Try the demo](#try-the-sample-workspace) · [How it works](#how-factoryproof-works) · [Evaluation](docs/evaluation/README.md) · [Deployment](docs/deployment.md)
+[Run locally](#run-locally) · [Try the demo](#try-the-sample-workspace) · [How it works](#how-factoryproof-works) · [Benchmarks](#workspace-performance) · [Evaluation](docs/evaluation/README.md) · [Deployment](docs/deployment.md)
 
 ## Try the sample workspace
 
@@ -15,6 +15,8 @@ Open [FactoryProof AI](https://factoryproof-ai.aryan-sharar.workers.dev) and cho
 ### 1. Find a factory record
 
 The demo opens in **My company** with eight synthetic documents. Search by filename, record type or passage. Select a file to see its source text or preview the original PDF. A **Ready** file has finished processing. Its contents may still fall short of a buyer’s rules.
+
+If extraction fails, select **Reprocess file** beside the document. A file still marked **Processing** can be retried after ten minutes. Wait for processing to finish before starting a comparison.
 
 ![My company lists eight synthetic files with processing status, type and version](docs/images/documents.png)
 
@@ -139,6 +141,32 @@ The assistant searches within the active workspace, combines keyword and meaning
 
 </details>
 
+## Workspace performance
+
+With 100 large documents and 100 saved comparisons, **the workspace response was 98.4% smaller** in a local benchmark. The browser now receives document summaries and loads full pages when you open a source. The database returns only the latest comparison and up to 50 recent audit entries. Increasing the comparison history from 1 to 100 runs left the new query result size unchanged.
+
+| Synthetic workspace | SQL result bytes, before → after | Reduction | HTTP body bytes, before → after | Reduction |
+| --- | ---: | ---: | ---: | ---: |
+| 8 documents, 1 run | 69,025 → 62,077 | 10.1% | 61,673 → 55,018 | 10.8% |
+| 8 documents, 100 runs | 3,849,934 → 62,077 | 98.4% | 61,673 → 55,018 | 10.8% |
+| 100 large documents, 100 runs | 7,857,680 → 74,371 | 99.1% | 4,067,193 → 65,593 | 98.4% |
+
+The [benchmark](apps/web/tests/workspace-size.test.ts) compares the workspace reads from [`63acbf8`](https://github.com/PhewwcCoder/factoryproof-ai/commit/63acbf8bb15574356d7d2e662167dac1ddcffe67) with the current endpoint using the same local SQLite data. It uses 17 rules assessed on 26 December 2026. Each large document contains 40,000 ASCII characters. The figures measure serialized query results and uncompressed response bodies. They exclude database storage reads, network latency and browser rendering time.
+
+Run both versions from the repository root with Node 24. See the [measurement method](docs/architecture.md#reproducing-the-measurements) for details.
+
+```sh
+npm --prefix apps/web test -- workspace-size --reporter=verbose --silent=false
+```
+
+### Search and background updates
+
+Filename and type matches appear immediately. Passage search starts 250 ms after you stop typing. During extraction, the browser checks document status at intervals that grow from 1.2 to 5 seconds. It pauses in hidden tabs and refreshes the workspace when the document list, status or revision changes.
+
+If a connection drops, the current screen stays open. After three failed checks, you can choose **Retry** or wait for the next automatic check. An expired session prompts you to sign in again. If a change was saved but the updated workspace could not be loaded, reload before editing.
+
+You can leave a source open while it finishes processing. If it has changed since the comparison, the dialog warns you and keeps the original finding and citation. Rerun the comparison before relying on the new extraction.
+
 ## Run locally
 
 Use Node 24. Start in the repository root.
@@ -171,6 +199,8 @@ npm --prefix apps/web run test:e2e
 python -m pytest tests
 python -m ruff check services tests
 ```
+
+Install the Python reference dependencies with `python -m pip install -r services/api/requirements.txt` in your virtual environment. The project pins Ruff 0.17.6 and defines lint rules in [ruff.toml](ruff.toml).
 
 Run these checks from the repository root with the local preview running and BASE_URL unset. The browser suite uses Chrome locally and provisions temporary synthetic private tenants only in local D1. Tests extract the real files and compare all 17 outcomes with an independent evaluation CSV. The original ZIP, buyer JSON and expected_results.csv were absent from the supplied folder. The included rules and evaluation are labeled contact-sheet transcriptions. See [provenance](datasets/public-demo/README.md).
 
