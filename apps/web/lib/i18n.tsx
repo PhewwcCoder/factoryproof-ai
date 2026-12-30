@@ -4,6 +4,15 @@ import { createContext, useCallback, useContext, useEffect, useSyncExternalStore
 // English is the server-rendered default; the reader's choice is restored after hydration.
 export type Lang = 'en' | 'bn';
 const strings = {
+  'workspace.offline': ['Updates are delayed. Retrying automatically.', 'তথ্য হালনাগাদে দেরি হচ্ছে। আবার চেষ্টা করা হচ্ছে।'],
+  'workspace.expired': ['Your session has expired.', 'আপনার সেশনের মেয়াদ শেষ হয়েছে।'],
+  'workspace.signIn': ['Sign in again', 'আবার সাইন ইন করুন'],
+  'source.changed': ['This source has changed since the comparison. Rerun the comparison to update the finding.', 'তুলনার পর এই উৎসটি পরিবর্তিত হয়েছে। ফলাফল হালনাগাদ করতে আবার তুলনা করুন।'],
+  'source.mismatch': ['The document changed while loading. Please retry.', 'লোড করার সময় নথিটি পরিবর্তিত হয়েছে। আবার চেষ্টা করুন।'],
+  'source.loading': ['Loading source…', 'উৎস লোড হচ্ছে…'],
+  'source.retry': ['Retry', 'আবার চেষ্টা করুন'],
+  'search.loading': ['Searching passages…', 'নথির লেখায় খোঁজা হচ্ছে…'],
+  'search.failed': ['Passage search failed. Showing filename and type matches only.', 'নথির লেখায় খোঁজা যায়নি। শুধু নাম ও ধরন অনুযায়ী ফলাফল দেখানো হচ্ছে।'],
   'nav.overview': ['My company', 'আমার প্রতিষ্ঠান'],
   'nav.ask': ['Assistant', 'সহকারী'],
   'tab.label': ['Assistant tools', 'সহকারীর কাজ'],

@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { CalendarClock, Copy, FileText, LockKeyhole, Mail } from 'lucide-react';
-import { StatusBadge } from '../ui';
-import { useWorkspace } from '../workspace-context';
+import { StatusBadge } from '@/components/ui';
+import { useWorkspace } from '@/components/workspace-context';
 import { api } from '@/lib/api';
 import { MAX_REQUEST, type BuyerRequest } from '@/lib/assist';
 import type { Source } from '@/lib/ask';

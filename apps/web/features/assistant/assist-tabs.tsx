@@ -1,5 +1,5 @@
 'use client';
-import { WorkspaceLink } from '../workspace-link';
+import { WorkspaceLink } from '@/components/workspace-link';
 import { useT } from '@/lib/i18n';
 
 const tabs = ['ask', 'request', 'conflicts'] as const;

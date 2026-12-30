@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import type { Buyer, Finding } from '@/lib/types';
 import type { RequestItem } from '@/lib/collection';
 import { useLang, useNum, useT } from '@/lib/i18n';
-import { Empty } from './ui';
+import { Empty } from '@/components/ui';
 
 function RequestSummary({ items }: { items: RequestItem[] }) {
   const { lang } = useLang();

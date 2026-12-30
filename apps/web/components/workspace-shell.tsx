@@ -30,7 +30,7 @@ const routes = [
 ] as const;
 export function WorkspaceShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
-    { data, busy, mutate, blocked } = useWorkspace(),
+    { data, busy, mutate, blocked, expired, updatesDelayed, retryUpdates } = useWorkspace(),
     t = useT(),
     n = useNum();
   const [menu, setMenu] = useState(false),
@@ -88,13 +88,18 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setMenu(false)}
                   aria-current={
                     path === href ||
-                    (href === '/workspace' && ['/workspace/evidence', '/workspace/overview'].includes(path)) ||
-                    (assistant.includes(href) && assistant.includes(path)) ? 'page' : undefined
+                    (href === '/workspace' &&
+                      ['/workspace/evidence', '/workspace/overview'].includes(path)) ||
+                    (assistant.includes(href) && assistant.includes(path))
+                      ? 'page'
+                      : undefined
                   }
                 >
                   <Icon size={17} />
                   {t(name)}
-                  {name === 'nav.reviews' && pending > 0 && <small className="review-count">{n(pending)}</small>}
+                  {name === 'nav.reviews' && pending > 0 && (
+                    <small className="review-count">{n(pending)}</small>
+                  )}
                 </WorkspaceLink>
               ))}
             </nav>
@@ -143,7 +148,22 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           {error}
         </p>
       )}
-      {blocked ? (
+      {updatesDelayed && !blocked && !expired && (
+        <div className="wrap alert" role="status">
+          <span>{t('workspace.offline')}</span>
+          <button className="button secondary" onClick={retryUpdates}>
+            {t('source.retry')}
+          </button>
+        </div>
+      )}
+      {expired ? (
+        <div className="wrap notice" role="alert">
+          {t('workspace.expired')}
+          <a className="button secondary" href="/login">
+            {t('workspace.signIn')}
+          </a>
+        </div>
+      ) : blocked ? (
         <div role="alert" className="wrap notice">
           Refresh failed. Reload before making another change.
           <button className="button secondary" onClick={() => location.reload()}>

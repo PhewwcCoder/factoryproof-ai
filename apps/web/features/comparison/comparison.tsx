@@ -4,8 +4,8 @@ import { FileText, ChevronRight } from 'lucide-react';
 import { useState, type Ref } from 'react';
 import type { Finding, Run } from '@/lib/types';
 import { summary, savedBuyers, decisive } from '@/lib/run';
-import { Empty, StatusBadge } from './ui';
-import { ResultsChart } from './status-chart';
+import { Empty, StatusBadge } from '@/components/ui';
+import { ResultsChart } from '@/components/status-chart';
 import { useLang, useNum, useT } from '@/lib/i18n';
 
 export function ComparisonProgress() {

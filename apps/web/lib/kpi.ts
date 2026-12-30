@@ -1,6 +1,6 @@
 import { collect } from './collection';
 import { decisive, savedBuyers, summary } from './run';
-import type { Buyer, Evidence, Finding, Run, Status } from './types';
+import type { Buyer, EvidenceMetadata, Finding, Run, Status } from './types';
 
 /**
  * Evidence Readiness Score: the share of buyer checks the current evidence supports, with partial
@@ -32,9 +32,9 @@ export function daysBetween(from: string, to: string) {
   return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / DAY);
 }
 
-export type Expiry = { document: Evidence; issued: string | null; expires: string; daysLeft: number };
+export type Expiry = { document: EvidenceMetadata; issued: string | null; expires: string; daysLeft: number };
 /** Every record with a parseable expiry date, soonest first, relative to the run's assessment date. */
-export function expiries(documents: Evidence[], reference: string): Expiry[] {
+export function expiries(documents: EvidenceMetadata[], reference: string): Expiry[] {
   return documents
     .filter((d) => typeof d.facts.expiry_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.facts.expiry_date))
     .map((d) => ({
@@ -60,7 +60,7 @@ export function matrix(findings: Finding[], buyers: Pick<Buyer, 'key'>[]): Matri
   return [...rows.values()].sort((a, b) => weight(b) - weight(a) || a.title.localeCompare(b.title));
 }
 
-export function dashboard(run: Run, documents: Evidence[]) {
+export function dashboard(run: Run, documents: EvidenceMetadata[]) {
   const buyers = savedBuyers(run);
   const { counts, checked, reused } = summary(run.findings);
   const requests = collect(run);
@@ -99,7 +99,6 @@ export function dashboard(run: Run, documents: Evidence[]) {
     formats: [
       ...new Set(documents.map((d) => d.name.match(/\.([a-z0-9]+)$/i)?.[1].toUpperCase() ?? 'FILE')),
     ].sort(),
-    banglaRecords: documents.filter((d) => d.pages.some((p) => /[ঀ-৿]/.test(p.text))).length,
   };
 }
 export type Dashboard = ReturnType<typeof dashboard>;

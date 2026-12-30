@@ -1,10 +1,10 @@
 'use client';
 import { ChevronRight, ListChecks, Users } from 'lucide-react';
-import { fileFormats } from '../file-formats';
+import { fileFormats } from './file-formats';
 import { useNum, useT } from '@/lib/i18n';
-import { WorkspaceLink } from '../workspace-link';
-import { useWorkspace } from '../workspace-context';
-import { StatusChart } from '../status-chart';
+import { WorkspaceLink } from '@/components/workspace-link';
+import { useWorkspace } from '@/components/workspace-context';
+import { StatusChart } from '@/components/status-chart';
 
 export function CompanyRecords() {
   const { data } = useWorkspace();

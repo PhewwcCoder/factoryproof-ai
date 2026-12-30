@@ -1,3 +1,4 @@
+import { DEMO_DATE } from '../../lib/constants';
 import { list, type Env, type Session } from '../store';
 import type { Answer, AnswerItem } from '../../lib/ask';
 import type { Buyer, Evidence, Requirement } from '../../lib/types';
@@ -74,7 +75,7 @@ export function grounded(answer: string, cited: string, question: string) {
 export function clock(session: Session) {
   // The public demo keeps its fixed assessment date; private workspaces use today in Dhaka.
   return session.demo
-    ? '2026-12-26'
+    ? DEMO_DATE
     : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
 }
 export async function ask(env: Env, session: Session, question: string): Promise<Answer> {

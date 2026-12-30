@@ -2,9 +2,9 @@
 import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, FileQuestion, TriangleAlert } from 'lucide-react';
 import { BANDS, SCORE_WEIGHTS, STATUS_ORDER, dashboard, daysBetween } from '@/lib/kpi';
 import { CollectionActionLabel, useNum, useT, type Key } from '@/lib/i18n';
-import type { Citation, Evidence, Finding, Run, Status } from '@/lib/types';
-import { ResultsChart } from './status-chart';
-import { WorkspaceLink } from './workspace-link';
+import type { Citation, EvidenceMetadata, Finding, Run, Status } from '@/lib/types';
+import { ResultsChart } from '@/components/status-chart';
+import { WorkspaceLink } from '@/components/workspace-link';
 
 const icons = {
   SUPPORTED: Check,
@@ -26,8 +26,8 @@ function StatusMark({ status, label }: { status: Status; label?: boolean }) {
 function FileFact({ count, label, files, open }: {
   count: number;
   label: string;
-  files: Evidence[];
-  open: (file: Evidence) => void;
+  files: EvidenceMetadata[];
+  open: (file: EvidenceMetadata) => void;
 }) {
   const n = useNum();
   const text = <span><strong>{n(count)}</strong> {label}</span>;
@@ -58,14 +58,14 @@ export function Dashboard({
 }: {
   run: Run;
   current: boolean;
-  documents: Evidence[];
+  documents: EvidenceMetadata[];
   inspect: (f: Finding) => void;
-  open: (d: Evidence, passage?: Citation) => void;
+  open: (d: EvidenceMetadata, passage?: Citation) => void;
 }) {
   const t = useT(),
     n = useNum();
   const d = dashboard(run, documents);
-  const openCertificate = (file: Evidence) => open(file, file.citations.expiry_date);
+  const openCertificate = (file: EvidenceMetadata) => open(file, file.citations.expiry_date);
   const requestText = <span><strong>{n(d.requests)}</strong> {t(d.requests === 1 ? 'dash.request' : 'dash.requests')}</span>;
   const progress = t('dash.progress').replace('{done}', n(d.reviewed)).replace('{total}', n(d.checked));
   // One shared time scale for the validity chart: earliest issue date to the later of last expiry or +90 days.

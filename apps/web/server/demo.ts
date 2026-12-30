@@ -1,3 +1,7 @@
+import { uid } from './store';
+import { processingFields } from './processing';
+import type { Context } from 'hono';
+import type { Bindings } from './http';
 import buyers from '../../../datasets/public-demo/requirements/buyers.json';
 import rules from '../../../datasets/public-demo/requirements/requirements.json';
 
@@ -17,3 +21,24 @@ export const demoFiles = [
   '07_ppe_distribution_record.csv',
   '08_first_aid_inspection_bn.txt',
 ];
+
+export async function demoAsset(c: Context<Bindings>, name: string, folder = 'evidence') {
+  const response = await c.env.ASSETS.fetch(new Request(new URL(`/demo/${folder}/${name}`, c.req.url)));
+  if (!response.ok) throw new Error('Synthetic asset missing');
+  const content = await response.arrayBuffer();
+  return {
+    id: uid(),
+    content,
+    record: {
+      name,
+      size: content.byteLength,
+      version: 1,
+      synthetic: true,
+      ...processingFields(),
+      facts: {},
+      citations: {},
+      conflicts: [],
+      pages: [],
+    },
+  };
+}

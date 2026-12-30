@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Check, Download, FileSpreadsheet, FileText, GitCompareArrows, Plus } from 'lucide-react';
-import { useWorkspace } from '../workspace-context';
+import { useWorkspace } from '@/components/workspace-context';
 import { api } from '@/lib/api';
 import type { CrossCheck } from '@/lib/assist';
 import type { Source } from '@/lib/ask';
@@ -17,7 +17,7 @@ export function ConflictsScreen({ open }: { open: (source: Source) => void }) {
     [busy, setBusy] = useState(''),
     [error, setError] = useState('');
   const attendance = data.documents.find((d) => d.name === sample);
-  const readable = data.documents.filter((d) => d.pages.length),
+  const readable = data.documents.filter((d) => d.page_count),
     chosen = readable.filter((d) => !left.includes(d.id));
   async function run(name: string, work: () => Promise<void>) {
     setBusy(name);

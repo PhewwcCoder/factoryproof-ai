@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { conditions } from '@/lib/run';
-import { useWorkspace } from './workspace-context';
+import { useWorkspace } from '@/components/workspace-context';
 import type { Requirement } from '@/lib/types';
 
 export function RuleEditor({

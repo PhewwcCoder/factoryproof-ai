@@ -1,34 +1,32 @@
 import { extract } from './extraction';
-import { get, put, uid, type Env, type Job } from './store';
+import { get, type Env, type Job } from './store';
 import type { Evidence } from '../lib/types';
 import { readOriginal } from './documents';
 import { suggest } from './ai/extract';
 import { indexDocument } from './ai/knowledge';
+import { failAttempt, finishAttempt } from './processing';
+
+// Initial delivery plus max_retries in wrangler.jsonc.
+const maxAttempts = 3;
+
 export async function processDocument(env: Env, job: Job) {
   const doc = await get<Evidence>(env, job.tenant, job.document, 'document');
-  if (!doc) return;
+  if (!doc || doc.processing_status !== 'processing' || doc.processing_id !== job.attemptId) return;
   const content = await readOriginal(env, job.tenant, job.document);
-  let saved: Evidence | undefined;
+  let saved: Evidence;
   try {
     if (!content) throw new Error('Original file unavailable. Restore the source and retry.');
     const result = await suggest(env, job.tenant, await extract(new Uint8Array(content), doc.name));
-    saved = { ...doc, ...result, revision: uid() };
-    await put(env, job.tenant, doc.id, 'document', saved);
+    saved = { ...doc, message: undefined, ...result };
   } catch (error) {
-    await put(env, job.tenant, doc.id, 'document', {
-      ...doc,
-      revision: uid(),
-      facts: {},
-      citations: {},
-      pages: [],
-      processing_status: 'error',
-      message: error instanceof Error ? error.message : 'Document extraction failed.',
-    });
+    await failAttempt(env, job, doc, error instanceof Error ? error.message : 'Document extraction failed.');
     return;
   }
+  const committed = await finishAttempt(env, job, saved);
+  if (!committed) return;
   // The record is already usable. Without vectors, search falls back to keywords.
   try {
-    await indexDocument(env, job.tenant, saved);
+    await indexDocument(env, job.tenant, committed);
   } catch (error) {
     console.error('Search index skipped', error instanceof Error ? error.name : 'unknown');
   }
@@ -39,7 +37,19 @@ export async function consume(batch: MessageBatch<Job>, env: Env) {
       await processDocument(env, message.body);
       message.ack();
     } catch {
-      message.retry({ delaySeconds: 30 });
+      if (message.attempts < maxAttempts) {
+        message.retry({ delaySeconds: 30 });
+        continue;
+      }
+      try {
+        const job = message.body;
+        const doc = await get<Evidence>(env, job.tenant, job.document, 'document');
+        if (doc) await failAttempt(env, job, doc, 'Extraction failed after retries. Use Reprocess to retry.');
+        message.ack();
+      } catch {
+        // If D1 is still unavailable the stale-processing timeout permits manual recovery.
+        message.retry({ delaySeconds: 30 });
+      }
     }
   }
 }

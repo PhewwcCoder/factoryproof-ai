@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { extract } from '../server/extraction';
 import { acceptedExtensions } from '../server/parsers/formats';
-import { uploadAccept } from '../components/file-formats';
+import { uploadAccept } from '../features/documents/file-formats';
 import { asciiDigits, normalizeDate } from '../server/parsers/fields';
 import { csvCells } from '../server/parsers/text';
 import { serialDate } from '../server/parsers/xlsx';
@@ -158,10 +158,13 @@ it('keeps same-type siblings, page two and distinct records separate', () => {
 it('tracks re-extraction and legacy freshness independently of document versions', () => {
   const docs = structuredClone([...documents.values()]);
   const run = { id: 'x', created_at: date, ...evaluate(rules as Requirement[], docs, date, buyers) };
-  const data = { run, documents: docs, requirements: rules, buyers } as Workspace;
+  const data: Workspace = {
+    run, documents: docs.map(doc => ({ ...doc, page_count: doc.pages.length })),
+    requirements: rules as Requirement[], buyers, name:'Test', user:'Test', demo:true, role:'administrator', audit:[],
+  };
   const ids = buyers.map((b) => b.key);
   expect(changed(data, ids, date)).toEqual([]);
-  docs[0].revision = 'new';
+  data.documents[0].revision = 'new';
   expect(changed(data, ids, date)).toContain('Evidence or extraction');
   expect(changed({ ...data, run: { ...run, records: undefined } }, ids, date)).toContain(
     'Legacy run lacks input history',
@@ -340,7 +343,7 @@ describe('readiness dashboard', () => {
     expect(d.reusedFiles.map((file) => file.name).sort()).toEqual(['01_fire_drill_log.pdf', '02_safety_training_record.pdf']);
     expect(d.matrix[0].cells.every((f) => f === null || f.status !== 'SUPPORTED')).toBe(true);
     expect(d.formats).toEqual(['CSV', 'MD', 'PDF', 'TXT', 'XLSX']);
-    expect(d.banglaRecords).toBe(1);
+    expect(docs.filter(d => d.pages.some(p => /[\u0980-\u09ff]/.test(p.text)))).toHaveLength(1);
     expect(d.grounded).toBe(100);
     expect(d.reviewed).toBe(0);
     const findings = result.findings.map((finding, i) => ({

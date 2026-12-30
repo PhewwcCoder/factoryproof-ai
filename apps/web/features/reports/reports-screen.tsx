@@ -7,9 +7,9 @@ import { reportData, type Report } from '@/lib/report';
 import { STATUS_ORDER } from '@/lib/kpi';
 import { savedBuyers } from '@/lib/run';
 import type { Run } from '@/lib/types';
-import { StatusBadge } from '../ui';
-import { WorkspaceLink } from '../workspace-link';
-import { useWorkspace } from '../workspace-context';
+import { StatusBadge } from '@/components/ui';
+import { WorkspaceLink } from '@/components/workspace-link';
+import { useWorkspace } from '@/components/workspace-context';
 
 export function ReportsScreen({ run }: { run: Run }) {
   const { data, busy } = useWorkspace(),

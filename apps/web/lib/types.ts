@@ -8,6 +8,8 @@ export type Evidence = {
   synthetic: boolean;
   revision?: string;
   processing_status: string;
+  processing_since?: string;
+  processing_id?: string;
   facts: Record<string, string | number | string[]>;
   citations: Record<string, Citation>;
   pages: { page: number; text: string }[];
@@ -16,6 +18,9 @@ export type Evidence = {
   extraction_method?: string;
   created_at: string;
 };
+export type EvidenceMetadata = Omit<Evidence, 'pages' | 'processing_id'>;
+export type DocumentSummary = EvidenceMetadata & { page_count: number };
+export type DocumentStatus = Pick<Evidence, 'id' | 'processing_status' | 'revision'>;
 export type Requirement = {
   id: string;
   buyer_id: string;
@@ -66,7 +71,7 @@ export type Workspace = {
   user: string;
   buyers: Buyer[];
   requirements: Requirement[];
-  documents: Evidence[];
+  documents: DocumentSummary[];
   run: null | Run;
   audit: { id: string; action: string; created_at: string }[];
 };

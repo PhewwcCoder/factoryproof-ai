@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { FileText, Search } from 'lucide-react';
-import { StatusBadge } from '../ui';
+import { StatusBadge } from '@/components/ui';
 import { api } from '@/lib/api';
 import { MAX_QUESTION, type Answer, type Source } from '@/lib/ask';
 import { useT } from '@/lib/i18n';

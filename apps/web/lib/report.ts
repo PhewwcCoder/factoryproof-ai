@@ -1,7 +1,7 @@
 import { collect, type RequestItem } from './collection';
 import { band, daysBetween, readiness, STATUS_ORDER } from './kpi';
 import { decisive, savedBuyers, summary } from './run';
-import type { Evidence, Finding, Run, Status } from './types';
+import type { EvidenceMetadata, Finding, Run, Status } from './types';
 import { monthsBefore } from './dates';
 
 /** Plain words for a finding. The saved status itself never changes. */
@@ -32,7 +32,7 @@ export type Report = ReturnType<typeof reportData>;
 
 const readable = (reason: string) => reason.replace(/\bperiod_(start|end)\b/g, 'period $1');
 /** Uses a record only while it is the same revision the run checked. */
-function goodUntil(run: Run, f: Finding, documents: Evidence[]) {
+function goodUntil(run: Run, f: Finding, documents: EvidenceMetadata[]) {
   if (f.status !== 'SUPPORTED') return null;
   const doc = documents.find((d) => d.id === f.document_id),
     saved = run.records?.find((r) => r.id === f.document_id);
@@ -51,7 +51,7 @@ function goodUntil(run: Run, f: Finding, documents: Evidence[]) {
 /** Everything a preparation report says, taken only from one saved run. Nothing here is stored. */
 export function reportData(
   run: Run,
-  documents: Evidence[],
+  documents: EvidenceMetadata[],
   { buyer, factory, demo }: { buyer?: string; factory: string; demo: boolean },
 ) {
   const findings = buyer === undefined ? run.findings : run.findings.filter((f) => f.requirement.buyer_id === buyer),

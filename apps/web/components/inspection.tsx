@@ -1,13 +1,15 @@
 'use client';
+import { canReview as roleCanReview } from '@/lib/permissions';
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, FileText, X } from 'lucide-react';
-import { useWorkspace } from './workspace-context';
+import { SourceChangedError, useWorkspace } from './workspace-context';
 import { StatusBadge } from './ui';
 import type { Citation, Evidence, Finding } from '@/lib/types';
 import { decisive } from '@/lib/run';
+import { T } from '@/lib/i18n';
 import { api } from '@/lib/api';
 export function Inspection({
-  document,
+  documentId,
   finding,
   runId,
   checkIndex,
@@ -17,12 +19,35 @@ export function Inspection({
   passage?: Citation;
   runId?: string;
   checkIndex?: number;
-  document?: Evidence;
+  documentId?: string;
   finding?: Finding;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const { data, mutate } = useWorkspace();
+  const { data, mutate, loadDocument } = useWorkspace();
+  const summary = data.documents.find((d) => d.id === documentId);
+  const revision = summary?.revision;
+  const status = summary?.processing_status;
+  const stamp = finding && data.run?.records?.find((record) => record.id === documentId);
+  const sourceChanged = stamp && summary && stamp.revision !== revision;
+  const [retry, setRetry] = useState(0);
+  const key = JSON.stringify([documentId, revision, status, retry]);
+  const [source, setSource] = useState<{ key: string; document?: Evidence; error?: Error }>();
+  const document = source?.key === key ? source.document : undefined;
+  const sourceError = source?.key === key ? source.error : undefined;
+  useEffect(() => {
+    if (!documentId || !status) return;
+    const controller = new AbortController();
+    loadDocument({ id: documentId, revision, processing_status: status }, controller.signal).then(
+      (doc) => {
+        if (!controller.signal.aborted) setSource({ key, document: doc });
+      },
+      (error: Error) => {
+        if (!controller.signal.aborted) setSource({ key, error });
+      },
+    );
+    return () => controller.abort();
+  }, [documentId, revision, status, key, loadDocument]);
   const focusCheck = finding && (checkIndex === undefined ? decisive(finding) : finding.checks[checkIndex]);
   const [note, setNote] = useState(''),
     [decision, setDecision] = useState('approved'),
@@ -47,7 +72,7 @@ export function Inspection({
   }
   const sourcePage = selectedPage ?? citation?.page ?? document?.pages[0]?.page;
   const page = document?.pages.find((p) => p.page === sourcePage);
-  const at = citation && page && page.page === citation.page ? page.text.indexOf(citation.quote) : -1;
+  const at = citation?.quote && page && page.page === citation.page ? page.text.indexOf(citation.quote) : -1;
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -62,14 +87,14 @@ export function Inspection({
     observer.observe(paper);
     reveal();
     return () => observer.disconnect();
-  }, [citation, preview, sourcePage]);
-  const canReview = data.demo || ['administrator', 'reviewer'].includes(data.role);
+  }, [citation, preview, sourcePage, page]);
+  const canReview = data.demo || roleCanReview(data.role);
   return (
     <dialog ref={ref} aria-labelledby="inspection-name" className="inspection" onClose={onClose}>
       <div className="inspection-heading">
         <div>
           <span className="eyebrow">Evidence inspection</span>
-          <h2 id="inspection-name">{document?.name || finding?.requirement.title || 'Missing evidence'}</h2>
+          <h2 id="inspection-name">{summary?.name || finding?.requirement.title || 'Missing evidence'}</h2>
         </div>
         <button
           className="icon-button"
@@ -93,7 +118,28 @@ export function Inspection({
               </a>
             )}
           </div>
-          {document ? (
+          {sourceChanged && (
+            <p className="notice" role="status">
+              <T k="source.changed" />
+            </p>
+          )}
+          {sourceError ? (
+            <p className="error" role="alert">
+              {sourceError instanceof SourceChangedError ? <T k="source.mismatch" /> : sourceError.message}{' '}
+              <button
+                className="button secondary"
+                onClick={() => {
+                  setRetry(retry + 1);
+                }}
+              >
+                <T k="source.retry" />
+              </button>
+            </p>
+          ) : summary && !document ? (
+            <p role="status">
+              <T k="source.loading" />
+            </p>
+          ) : document ? (
             <>
               <div className="tabs">
                 <button className={!preview ? 'selected' : ''} onClick={() => setPreview(false)}>
@@ -157,8 +203,14 @@ export function Inspection({
                       Saved passage unavailable in this extraction. Check the original or rerun.
                     </p>
                   )}
-                  {document.pages.length === 0 && (
-                    <p>No extractable text. Inspect the original and resolve extraction.</p>
+                  {document.processing_status === 'processing' ? (
+                    <p role="status">
+                      <T k="company.pending" />
+                    </p>
+                  ) : (
+                    document.pages.length === 0 && (
+                      <p>No extractable text. Inspect the original and resolve extraction.</p>
+                    )
                   )}
                 </div>
               )}

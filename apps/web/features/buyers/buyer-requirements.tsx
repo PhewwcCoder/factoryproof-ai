@@ -2,8 +2,8 @@ import { ChevronRight, Pencil, Plus } from 'lucide-react';
 import { useNum, useT } from '@/lib/i18n';
 import { conditions } from '@/lib/run';
 import type { Requirement } from '@/lib/types';
-import { Empty } from '../ui';
-import { useWorkspace } from '../workspace-context';
+import { Empty } from '@/components/ui';
+import { useWorkspace } from '@/components/workspace-context';
 
 function newRequirement(buyer_id: string): Requirement {
   return {
