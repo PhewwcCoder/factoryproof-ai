@@ -1,0 +1,61 @@
+.vault-search {
+  justify-content: space-between;
+  gap: 16px;
+}
+.search-box {
+  position: relative;
+  width: min(540px, 60%);
+}
+.search-box svg {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+}
+.search-box input {
+  padding-left: 42px;
+}
+.vault-note {
+  margin: 18px 0 10px;
+}
+.evidence-row,
+.evidence-header {
+  grid-template-columns: minmax(0, 2fr) 1fr 0.65fr 74px 44px;
+  gap: 14px;
+  padding: 14px 20px;
+  align-items: center;
+}
+.evidence-header {
+  border: 0;
+}
+.evidence-row {
+  padding-block: 7px;
+}
+.document-name,
+.review-row,
+.list-row {
+  display: flex;
+  gap: 14px;
+  text-align: left;
+  align-items: center;
+}
+.document-name,
+.list-row,
+.review-row,
+.panel-title a {
+  font-size: 15px;
+}
+.document-name strong {
+  display: flex;
+  white-space: nowrap;
+}
+.document-name strong span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.processing {
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 4px;
+  text-transform: capitalize;
+  font-weight: 700;
+}

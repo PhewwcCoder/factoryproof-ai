@@ -1,0 +1,256 @@
+:root {
+  --paper: #f6f7f3;
+  --ink: #172e38;
+  --teal: #206657;
+  --wash: #e6f1eb;
+  --line: #d7dfda;
+  --muted: #50656c;
+  --amber: #84530d;
+  --sand: #fff2d5;
+  --radius: 6px;
+  --heading: 'Manrope Variable', sans-serif;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+  margin: 0;
+  font:
+    16px/1.55 'DM Sans Variable',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+p,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--heading);
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+h1 {
+  font-size: clamp(26px, 3vw, 34px);
+}
+h2 {
+  font-size: 22px;
+}
+h3 {
+  font-size: 18px;
+}
+p {
+  color: var(--muted);
+}
+small,
+.meta,
+.run-label,
+.vault-note,
+.processing,
+.review-state {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+small {
+  display: block;
+}
+svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+a,
+button {
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+}
+button:disabled {
+  opacity: 0.57;
+  cursor: not-allowed;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:focus-visible {
+  outline: 3px solid #127961;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 8px;
+  background: white;
+  padding: 12px;
+  z-index: 10;
+}
+.skip-link:focus {
+  top: 8px;
+}
+label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 650;
+}
+input,
+textarea,
+select {
+  padding: 9px 12px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid #839894;
+  background: #fff;
+  width: 100%;
+  font-size: 16px;
+  font-weight: 450;
+}
+textarea {
+  resize: vertical;
+  min-height: 94px;
+}
+input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: auto;
+  margin: 0;
+  accent-color: var(--teal);
+}
+input:disabled {
+  opacity: 1;
+  background: #f3f6f4;
+}
+.button,
+.icon-button,
+.brand,
+.buyer-mark,
+.status,
+.processing,
+.routes a,
+.routes button,
+.site,
+.workflow a,
+.public-nav nav a,
+.public-footer a,
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.button,
+.icon-button {
+  border-radius: var(--radius);
+  min-height: 44px;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.button {
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.button:hover {
+  text-decoration: none;
+}
+.button:active {
+  transform: translateY(1px);
+}
+.primary {
+  color: white;
+  background: var(--teal);
+}
+.primary:hover:enabled,
+a.primary:hover {
+  background: #144d43;
+}
+.secondary {
+  background: white;
+  border: 1px solid #acbdb6;
+  color: var(--teal);
+}
+.secondary:hover,
+.icon-button:hover,
+.list-row:hover,
+.review-row:hover,
+.finding-button:hover {
+  background: var(--wash);
+}
+.document-name:hover { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+.icon-button {
+  width: 44px;
+  flex: none;
+}
+.wrap,
+.content {
+  width: min(1280px, 92%);
+  margin-inline: auto;
+}
+.brand {
+  font-size: 21px;
+  letter-spacing: -0.05em;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.brand-symbol {
+  color: var(--teal);
+}
+.brand-ai {
+  font-size: 12px;
+  letter-spacing: 0;
+  margin-left: 4px;
+  vertical-align: super;
+}
+.status {
+  font-weight: 750;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #853624;
+  background: #ffebe5;
+}
+.status-supported,
+.ready {
+  color: var(--teal);
+  background: var(--wash);
+}
+.status-insufficient,
+.status-needs_review {
+  color: var(--amber);
+  background: var(--sand);
+}

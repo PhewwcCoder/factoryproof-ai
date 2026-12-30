@@ -1,0 +1,98 @@
+/* Reports: one card per buyer with gaps, records and steps */
+.report-top,
+.buyer-report > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.report-top {
+  margin: 10px 0 16px;
+}
+.report-top p {
+  margin: 0;
+}
+.buyer-report {
+  margin-bottom: 20px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+.buyer-report > header > div {
+  flex: 1 1 200px;
+}
+.buyer-report h2 {
+  margin: 0;
+}
+.report-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 16px 0 4px;
+}
+.report-bar i {
+  flex-basis: 0;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.report-bar .bar-supported {
+  background: #0e8f6a;
+}
+.report-bar .bar-insufficient {
+  background: #c2741d;
+}
+.report-bar .bar-missing {
+  background: #a63d3d;
+}
+.report-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 28px;
+}
+.report-columns h3 {
+  margin: 16px 0 8px;
+  font-size: 16px;
+}
+.report-columns :is(ul, ol) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-columns ol {
+  padding-left: 20px;
+  list-style: decimal;
+}
+.report-columns small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.buyer-report > footer {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+.buyer-report > footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--teal);
+  font-weight: 650;
+}
+@media (max-width: 860px) {
+  .report-columns {
+    grid-template-columns: 1fr;
+  }
+  .buyer-report {
+    padding: 16px;
+  }
+}

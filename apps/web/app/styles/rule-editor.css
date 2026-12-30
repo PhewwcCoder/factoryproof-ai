@@ -1,0 +1,35 @@
+.rule-editor {
+  width: min(800px, 94%);
+}
+.rule-editor form {
+  padding: 0 24px 16px;
+  display: grid;
+  gap: 12px;
+  max-height: 92dvh;
+  grid-template-rows: auto minmax(80px, 1fr) auto auto auto;
+}
+.rule-fields {
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+  padding: 5px;
+  scroll-padding: 12px;
+}
+.rule-editor .panel-title {
+  position: static;
+}
+.rule-editor .panel-title {
+  padding: 12px 0;
+}
+.rule-editor .notice,
+.form-grid {
+  margin: 0;
+}
+.condition-preview {
+  padding: 12px;
+  background: var(--wash);
+  font-size: 14px;
+  border-top: 2px solid var(--teal);
+  max-height: 26dvh;
+  overflow: auto;
+}

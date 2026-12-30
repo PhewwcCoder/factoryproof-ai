@@ -1,0 +1,13 @@
+.empty {
+  text-align: center;
+  padding: 48px 16px;
+  background: white;
+  border-radius: 6px;
+}
+.empty h2,
+.empty h3 {
+  margin: 12px 0 6px;
+}
+.empty svg {
+  color: var(--muted);
+}

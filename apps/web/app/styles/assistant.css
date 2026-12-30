@@ -1,0 +1,234 @@
+/* Ask your records */
+.ask {
+  display: grid;
+  gap: 18px;
+  max-width: 860px;
+}
+.ask-form {
+  display: grid;
+  gap: 6px;
+}
+.ask-form label {
+  font-weight: 650;
+}
+.ask-form > div {
+  display: flex;
+  gap: 10px;
+}
+.ask-form input {
+  flex: 1;
+}
+.ask-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ask-privacy svg {
+  flex: none;
+  margin-top: 3px;
+}
+.ask-samples,
+.ask-items {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.ask-samples li,
+.ask-items li {
+  border-bottom: 1px solid var(--line);
+}
+.ask-samples button {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 4px;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ask-samples button:hover {
+  background: var(--wash);
+}
+.ask-answer h2 {
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+.ask-items li {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px 0;
+}
+.ask-items li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.ask-quote {
+  white-space: pre-line;
+  padding: 10px 14px;
+  background: var(--wash);
+  color: var(--ink);
+  border-radius: var(--radius);
+}
+@media (max-width: 560px) {
+  .ask-form > div {
+    flex-direction: column;
+  }
+}
+
+/* Assistant tools */
+.assist-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.assist-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-weight: 650;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.assist-tabs a:hover,
+.assist-tabs a[aria-current] {
+  color: var(--teal);
+}
+.assist-tabs a[aria-current] {
+  border-bottom-color: var(--teal);
+}
+.assist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.request-form,
+.request-reply {
+  display: grid;
+  gap: 6px;
+}
+.request-form > label,
+.request-reply > label {
+  font-weight: 650;
+}
+.request-form .assist-actions {
+  margin-top: 6px;
+}
+.request-buyer {
+  display: grid;
+  gap: 4px;
+  min-width: 220px;
+}
+.request-deadline {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+.request-deadline svg {
+  flex: none;
+  margin-top: 3px;
+}
+.request-mentioned {
+  margin-top: 14px;
+}
+.request-reply {
+  margin-top: 26px;
+  justify-items: start;
+}
+.conflict-intro {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 32px;
+  margin-bottom: 22px;
+}
+.attendance-sample {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 14px;
+  width: min(34%, 400px);
+  padding: 6px 0 6px clamp(18px, 2.5vw, 40px);
+  border-left: 1px solid var(--line);
+}
+.attendance-sample > svg, .sample-actions { color: var(--teal); }
+.attendance-sample h2 { margin: 3px 0; font-size: 20px; }
+.attendance-sample p { font-size: 14px; }
+.sample-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.sample-actions a, .sample-actions span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 7px;
+}
+@media (max-width: 980px) {
+  .conflict-intro { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  .attendance-sample {
+    width: 100%;
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+.record-picker summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--teal);
+  font-weight: 650;
+  cursor: pointer;
+}
+.record-picker ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.record-picker label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+.ask-items li > .conflict-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+}
+.conflict-pair > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.conflict-pair .ask-quote {
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .ask-items li > .conflict-pair {
+    grid-template-columns: 1fr;
+  }
+  .assist-actions > * {
+    width: 100%;
+  }
+}

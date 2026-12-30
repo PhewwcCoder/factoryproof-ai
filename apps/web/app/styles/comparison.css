@@ -1,0 +1,170 @@
+.comparison-table {
+  overflow: auto;
+  max-height: 76dvh;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.panel-toolbar.comparison-toolbar {
+  padding: 0;
+  margin-bottom: 16px;
+  gap: 10px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.comparison-toolbar .view-switch {
+  margin: 0;
+  border: 0;
+  align-self: stretch;
+}
+.result-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.result-filters button {
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--radius);
+}
+.filter-short { display: none; }
+.filter-count {
+  margin-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.result-filters button:hover,
+.result-filters button[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--teal);
+}
+.comparison-table .status {
+  background: transparent;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.comparison-header,
+.comparison-row,
+.evidence-row,
+.evidence-header {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.76fr) repeat(var(--buyers), minmax(282px, 1fr));
+  border-top: 1px solid var(--line);
+}
+.comparison-header,
+.comparison-row {
+  min-width: calc(220px + var(--buyers) * 282px);
+}
+.comparison-header,
+.evidence-header {
+  background: #eef2ed;
+  align-items: center;
+  color: var(--muted);
+}
+.comparison-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-top: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.comparison-header > span {
+  position: sticky;
+  left: 0;
+  background: inherit;
+  align-self: stretch;
+}
+.comparison-header > *,
+.requirement-cell {
+  padding: 14px 20px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.buyer-mark {
+  flex: none;
+  background: var(--teal);
+  color: white;
+  border-radius: 5px;
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+  font-weight: 750;
+}
+.mini {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+}
+.requirement-cell {
+  flex-direction: column;
+  align-items: start;
+  justify-content: center;
+  gap: 4px;
+  font-size: 15px;
+  background: #fbfcfa;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.file-icon {
+  color: var(--teal);
+}
+.no-rule {
+  display: flex;
+  align-items: center;
+  padding-inline: 20px;
+  color: #74858a;
+}
+.result-cell {
+  display: grid;
+}
+.comparison-row > :not(:first-child) {
+  border-left: 1px solid #edf1ee;
+}
+.finding-button {
+  width: 100%;
+  padding: 16px 20px;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-content: center;
+  gap: 4px 8px;
+  align-items: center;
+  justify-items: start;
+  min-height: 68px;
+  scroll-margin: 130px 0 0 235px;
+}
+.finding-button + .finding-button {
+  border-top: 1px dashed var(--line);
+}
+.finding-button:focus-visible,
+.review-row:focus-visible,
+.list-row:focus-visible {
+  outline-offset: -4px;
+}
+.finding-button .meta,
+.reason {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.result-chevron {
+  grid-column: 3;
+  color: var(--muted);
+}
+.finding-button:hover .result-chevron,
+.fact-row svg {
+  color: var(--teal);
+}
+.finding-reviewed {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+}

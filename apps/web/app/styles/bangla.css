@@ -1,0 +1,9 @@
+/* Bengali glyphs need normal tracking and more leading than the Latin display face. */
+html[lang='bn'] h1,
+html[lang='bn'] h2,
+html[lang='bn'] h3,
+html[lang='bn'] .brand-free,
+html[lang='bn'] .score-value strong {
+  letter-spacing: 0;
+  line-height: 1.3;
+}

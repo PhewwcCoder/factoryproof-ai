@@ -1,0 +1,129 @@
+dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  width: min(1180px, 94%);
+  max-width: 100%;
+  max-height: 92dvh;
+  color: var(--ink);
+  box-shadow: 0 20px 80px #09232838;
+}
+dialog::backdrop {
+  background: #1026308c;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+.inspection-heading,
+.rule-editor .panel-title {
+  background: white;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 24px;
+}
+.inspection-heading h2 {
+  margin-top: 4px;
+}
+.inspection-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.source-panel,
+.facts-panel {
+  padding: 18px 24px 32px;
+  max-height: calc(92dvh - 100px);
+  overflow: auto;
+}
+.source-panel {
+  background: #e8eee9;
+}
+.source-toolbar > span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+time {
+  white-space: nowrap;
+}
+.source-toolbar,
+.finding-heading {
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+.tabs {
+  justify-content: flex-start;
+  gap: 4px;
+}
+.tabs .selected {
+  background: white;
+}
+.source-paper,
+.pdf-frame {
+  background: white;
+  border: 1px solid #cbd8d0;
+  width: 100%;
+  padding: 24px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.pdf-frame {
+  height: 62dvh;
+  padding: 0;
+}
+.source-paper h3 {
+  margin: 8px 0;
+}
+.source-paper > div {
+  margin-top: 12px;
+}
+mark {
+  background: #ffdf94;
+  color: #4d3109;
+  font-weight: 700;
+  scroll-margin: 72px 0;
+}
+.facts-panel h3 {
+  margin: 10px 0 6px;
+}
+.facts-panel p,
+.rule-editor p {
+  font-size: 15px;
+}
+.fact-list > div {
+  padding: 12px 0;
+  font-size: 14px;
+}
+.fact-list dd {
+  text-align: right;
+}
+.fact-list dd span {
+  display: block;
+}
+.check-item,
+.review-record {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.check-item p {
+  margin: 8px 0;
+}
+.citation-button {
+  background: var(--wash);
+  padding: 10px 14px;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  color: var(--teal);
+  white-space: pre-wrap;
+  border-radius: 4px;
+}
+.citation-button span {
+  display: block;
+  font-weight: 750;
+}
+.citation-button:hover {
+  text-decoration: underline;
+}

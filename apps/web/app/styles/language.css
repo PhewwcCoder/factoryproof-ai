@@ -1,0 +1,20 @@
+/* Language toggle */
+.lang-toggle {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.lang-toggle:hover {
+  border-color: var(--teal);
+}
+.lang-note {
+  display: block;
+  margin-top: 4px;
+}
