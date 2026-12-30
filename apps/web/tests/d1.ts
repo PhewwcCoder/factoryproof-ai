@@ -5,7 +5,7 @@ import type { SQLInputValue } from 'node:sqlite';
 
 type Sqlite = typeof import('node:sqlite');
 /** A small D1 stand-in over Node's SQLite that applies the real migrations. */
-export function database() {
+export function database(onRead?: (sql: string, rows: unknown[]) => void) {
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite') as Sqlite;
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys=ON');
@@ -15,7 +15,11 @@ export function database() {
     bind: (...v: (SQLInputValue | ArrayBuffer)[]) =>
       statement(sql, v.map((value) => value instanceof ArrayBuffer ? new Uint8Array(value) : value)),
     first: async () => db.prepare(sql).get(...values) ?? null,
-    all: async () => ({ results: db.prepare(sql).all(...values) }),
+    all: async () => {
+      const results = db.prepare(sql).all(...values);
+      onRead?.(sql, results);
+      return { results };
+    },
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
   });
   return {
